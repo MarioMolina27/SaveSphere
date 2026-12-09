@@ -1,104 +1,116 @@
-import { CurrencyCode, getCountryForCurrency } from '../utils/currency';
+import type { CurrentData, LowestData, PriceGameEntry } from "../types";
+import {
+    CurrencyCode,
+    getCountryForCurrency,
+    getSavedCurrency,
+} from "../utils/currency";
 
 const apiKey = import.meta.env.VITE_ITAD_API_KEY;
-const ITAD_BASE_URL = '/api/itad';
+const ITAD_BASE_URL = "/api/itad";
 
-export const fetchPrices = async (
-  gameIds: string[],
-  currency: CurrencyCode = 'EUR'
-) => {
-  if (!gameIds.length) return [];
+interface RawItadPriceResponse {
+    id?: string;
+    deals?: PriceGameEntry["deals"];
+    historyLow?: {
+        amount?: number;
+        amountInt?: number;
+        currency?: string;
+        timestamp?: string;
+        shop?: {
+            id?: string | number;
+            name?: string;
+        };
+    };
+}
 
-  const country = getCountryForCurrency(currency);
-  const url = `${ITAD_BASE_URL}/games/prices/v2?key=${apiKey}&country=${country}&nondeals=true`;
-
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify(gameIds),
-    });
-
-    if (!response.ok) throw new Error('Error en la petición');
-
-    return await response.json();
-  } catch (error) {
-    console.error('Error al realizar la petición de precios:', error);
-    throw error;
-  }
-};
-
-export const fetchLowPrice = async (gameName: string) => {
-  const url = `${ITAD_BASE_URL}/games/historylow/v1?key=${apiKey}`;
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify([gameName]),
-    });
-
-    if (!response.ok) throw new Error('Error en la petición');
-
-    const data = await response.json();
-    const firstGame = data?.[0]?.low;
-
-    if (firstGame) {
-      const { price, cut, shop } = firstGame;
-
-      return {
-        priceNew: price.amount,
-        cut,
-        shop: shop.name,
-      };
+export async function fetchGamePrices(
+    gameId: string,
+    currency: CurrencyCode = getSavedCurrency()
+): Promise<{
+    currentData: CurrentData;
+    lowestData: LowestData | undefined;
+}> {
+    const trimmedId = gameId.trim();
+    if (!trimmedId) {
+        return {
+            currentData: { game: [] },
+            lowestData: undefined,
+        };
     }
 
-    return null;
-  } catch (error) {
-    console.error('Error al realizar la petición de mínimo histórico:', error);
-    throw error;
-  }
-};
+    const country = getCountryForCurrency(currency);
+    const params = new URLSearchParams({
+        key: apiKey ?? "",
+        country,
+        currency,
+    });
 
-export const fetchBundles = async (gameName: string) => {
-  const url = `${ITAD_BASE_URL}/games/bundles/v2?key=${apiKey}&id=${gameName}`;
-  try {
-    const response = await fetch(url);
+    const url = `${ITAD_BASE_URL}/games/prices/v3?${params.toString()}`;
+    const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify([trimmedId]),
+    });
 
-    if (!response.ok) throw new Error('Error en la petición');
-
-    const data = await response.json();
-
-    if (Array.isArray(data?.list) && data.list.length > 0) {
-      return data.list.map((bundle: any) => ({
-        title: bundle.title,
-        bundle: bundle.page?.name,
-        expiry: bundle.expiry,
-      }));
+    if (!response.ok) {
+        throw new Error(`Error al consultar precios (${response.status})`);
     }
 
-    return [];
-  } catch (error) {
-    console.error('Error al realizar la petición de bundles:', error);
-    throw error;
-  }
-};
+    const payload = (await response.json()) as RawItadPriceResponse[] | undefined;
+    const firstItem = Array.isArray(payload) ? payload[0] : undefined;
 
-export const fetchGameInfo = async (gameName: string) => {
-  const url = `${ITAD_BASE_URL}/games/info/v2?key=${apiKey}&id=${gameName}`;
-  try {
-    const response = await fetch(url);
+    const currentData: CurrentData = firstItem
+        ? {
+              game: [
+                  {
+                      id: firstItem.id ?? trimmedId,
+                      deals: Array.isArray(firstItem.deals) ? firstItem.deals : [],
+                  },
+              ],
+          }
+        : { game: [] };
 
-    if (!response.ok) throw new Error('Error en la petición');
+    const bestDeal = [...(currentData.game?.[0]?.deals ?? [])].sort(
+        (a, b) => a.price.amount - b.price.amount
+    )[0];
 
-    return await response.json();
-  } catch (error) {
-    console.error('Error al realizar la petición de información del juego:', error);
-    throw error;
-  }
-};
+    const rawLowAmount =
+        typeof firstItem?.historyLow?.amount === "number"
+            ? firstItem.historyLow.amount
+            : bestDeal?.historyLow?.amount;
+
+    const regularAmount = bestDeal?.regular?.amount;
+    const computedCut =
+        typeof rawLowAmount === "number" &&
+        typeof regularAmount === "number" &&
+        regularAmount > 0
+            ? Math.round(((regularAmount - rawLowAmount) / regularAmount) * 100)
+            : undefined;
+
+    const lowestData: LowestData | undefined =
+        typeof rawLowAmount === "number"
+            ? {
+                  priceNew: rawLowAmount,
+                  cut: computedCut,
+                  shop: firstItem?.historyLow?.shop?.name ?? bestDeal?.shop?.name,
+                  lowest: [
+                      {
+                          id: trimmedId,
+                          low: {
+                              amount: rawLowAmount,
+                              currency:
+                                  (firstItem?.historyLow?.currency as CurrencyCode) ||
+                                  (bestDeal?.historyLow?.currency as CurrencyCode) ||
+                                  currency,
+                          },
+                          shop: firstItem?.historyLow?.shop?.name
+                              ? { name: firstItem.historyLow.shop.name }
+                              : bestDeal?.shop,
+                          timestamp: firstItem?.historyLow?.timestamp,
+                      },
+                  ],
+              }
+            : undefined;
+
+    return { currentData, lowestData };
+}

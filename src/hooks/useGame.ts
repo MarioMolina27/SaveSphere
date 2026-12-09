@@ -1,71 +1,67 @@
 import { useQueries } from "@tanstack/react-query";
-import { fetchPrices, fetchLowPrice, fetchBundles, fetchGameInfo } from "../services/prices";
-import { CurrencyCode } from "../utils/currency";
+import {
+  fetchPrices,
+  fetchLowPrice,
+  fetchBundles,
+  fetchGameInfo,
+} from "../services/prices";
+import type { CurrencyCode } from "../utils/currency";
+import { getSavedCurrency } from "../utils/currency";
 
-export const useGame = (query: string, currency: CurrencyCode = "EUR") => {
+export const useGame = (
+  query: string,
+  currency: CurrencyCode = getSavedCurrency()
+) => {
+  const trimmedQuery = query.trim();
+  const isEnabled = trimmedQuery.length > 0;
+
   const queries = useQueries({
     queries: [
       {
-        queryKey: ["game", query, currency],
+        queryKey: ["game", trimmedQuery, currency],
         queryFn: async () => {
-          try {
-            const result = await fetchPrices([query], currency);
-            return {
-              game: result,
-            };
-          } catch (error) {
-            throw error;
-          }
+          const result = await fetchPrices([trimmedQuery], currency);
+          return {
+            game: result,
+          };
         },
-        enabled: Boolean(query),
+        enabled: isEnabled,
         refetchOnWindowFocus: false,
         staleTime: 1000 * 3,
       },
       {
-        queryKey: ["lowest", query, currency],
+        queryKey: ["lowest", trimmedQuery, currency],
         queryFn: async () => {
-          try {
-            const result = await fetchLowPrice(query);
-            return {
-              lowest: result,
-            };
-          } catch (error) {
-            throw error;
-          }
+          const result = await fetchLowPrice(trimmedQuery, currency);
+          return {
+            lowest: result,
+          };
         },
-        enabled: Boolean(query),
+        enabled: isEnabled,
         refetchOnWindowFocus: false,
         staleTime: 1000 * 3,
       },
       {
-        queryKey: ["bundles", query],
+        queryKey: ["bundles", trimmedQuery],
         queryFn: async () => {
-          try {
-            const result = await fetchBundles(query);
-            return {
-              bundles: result,
-            };
-          } catch (error) {
-            throw error;
-          }
+          const result = await fetchBundles(trimmedQuery);
+          return {
+            bundles: result,
+          };
         },
-        enabled: Boolean(query),
+        enabled: isEnabled,
         refetchOnWindowFocus: false,
         staleTime: 1000 * 3,
       },
       {
-        queryKey: ["gameInfo", query],
+        queryKey: ["gameInfo", trimmedQuery],
         queryFn: async () => {
-          try {
-            const result = await fetchGameInfo(query);
-            return {
-              gameInfo: result,
-            };
-          } catch (error) {
-            throw error;
-          }
+          const result = await fetchGameInfo(trimmedQuery);
+          return {
+            gameInfo: result,
+          };
         },
-        enabled: Boolean(query),
+        enabled: isEnabled,
         refetchOnWindowFocus: false,
         staleTime: 1000 * 3,
       },
