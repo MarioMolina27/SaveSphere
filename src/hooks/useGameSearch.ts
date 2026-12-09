@@ -1,25 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchGameSearch } from "../services/search";
-import { useDebounce } from "./useDebounce";
-import { GameSearchResponse } from "../new_types";
-
+import type { GameSearchItem } from "../types";
 
 export const useGameSearch = (query: string) => {
-    
-    const {data, isError,isLoading} = useQuery({
-        queryKey: ['gameSearch', query],
-        queryFn: async () => {
-            try {
-                console.log(query)
-                const result = await fetchGameSearch(query);
-                return result;
-            } catch (error) {
-                throw error;
-            }
-        },
-        refetchOnWindowFocus: false,
-        staleTime: 1000 * 3,
-    });
+	const trimmedQuery = query.trim();
 
-    return { dataSearch: data, isErrorSearch: isError, isLoadingSearch: isLoading};
-}
+	const { data, isError, isLoading } = useQuery<GameSearchItem[]>({
+		queryKey: ["gameSearch", trimmedQuery],
+		queryFn: async () => {
+			const result = await fetchGameSearch(trimmedQuery);
+			return result;
+		},
+		enabled: trimmedQuery.length > 0,
+		refetchOnWindowFocus: false,
+		staleTime: 1000 * 3,
+	});
+
+	return {
+		dataSearch: data,
+		isErrorSearch: isError,
+		isLoadingSearch: isLoading,
+	};
+};

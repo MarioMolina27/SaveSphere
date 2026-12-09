@@ -1,175 +1,103 @@
-// API Response Types
+// ITAD v2 & App Types
 
-export interface GameCurrent {
-    ".meta": Meta;
-    data:    Data;
-}
-
-export interface Meta {
+export interface MoneyValue {
+    amount: number;
+    amountInt?: number;
     currency: string;
 }
 
-export interface Data {
-    game: Game;
-}
-
-export interface GameCurrent {
-    list: List[];
-    urls: Urls;
-}
-
-export interface List {
-    price_new: number;
-    price_old: number;
-    price_cut: number;
-    url:       string;
-    shop:      Shop;
-    drm:       string[];
-}
-
-export interface Shop {
-    id:   string;
+export interface NamedRef {
+    id?: string | number;
     name: string;
 }
 
-export interface Urls {
-    game: string;
+export interface GameSearchItem {
+    id: string;
+    slug?: string;
+    title: string;
+    type?: string;
+    mature?: boolean;
 }
 
-export interface GameLowest {
-    shop:  Shop;
-    price: number;
-    cut:   number;
-    added: number;
-    urls:  Urls;
+export interface DealItem {
+    shop: NamedRef;
+    price: MoneyValue;
+    regular?: MoneyValue;
+    cut?: number;
+    voucher?: string | null;
+    storeLow?: MoneyValue;
+    historyLow?: MoneyValue;
+    flag?: string;
+    drm?: NamedRef[];
+    platforms?: NamedRef[];
+    timestamp?: string | Date;
+    expiry?: string | Date | null;
+    url?: string;
 }
 
-export interface ShopLowest {
-    id:   string;
-    name: string;
-}
-
-export interface UrlsLowest {
-    game:    string;
-    history: string;
-}
-
-export interface Bundle {
-    ".deprecated": boolean;
-    data:          DataBundle;
-}
-
-export interface DataBundle {
-    game: GameBundle;
-}
-
-export interface GameBundle {
-    total: number;
-    list:  ListBundle[];
-    urls:  UrlsBundle;
-}
-
-export interface ListBundle {
-    title:     string;
-    bundle:    string;
-    start:     number;
-    expiry:    number;
-    platforms: any[];
-    url:       string;
-}
-
-export interface UrlsBundle {
-    game:    string;
-    bundles: string;
-}
-
-export interface GameInfoResponse {
-    ".deprecated": boolean;
-    dataGameInfo:  DataGameInfo;
-}
-
-export interface DataGameInfo {
-    gameInfo: GameInfo;
-}
-
-export interface GameInfo {
-    title:         string;
-    image:         Greenlight;
-    greenlight:    Greenlight;
-    is_package:    boolean;
-    is_dlc:        boolean;
-    achievements:  boolean;
-    trading_cards: boolean;
-    early_access:  boolean;
-    reviews:       Reviews;
-    urlsGameInfo:  UrlsGameInfo;
-}
-
-export interface Greenlight {
-}
-
-export interface Reviews {
-    steam: Steam;
-}
-
-export interface Steam {
-    perc_positive: number;
-    total:         number;
-    text:          string;
-    timestamp:     number;
-}
-
-export interface UrlsGameInfo {
-    game:    string;
-    history: string;
-    package: string;
-    dlc:     string;
-}
-
-export interface GameSearchResponse {
-    ".deprecated": boolean;
-    data:    DataSearch;
-}
-
-export interface DataSearch {
-    results: Result[];
-    urls:    UrlsGameSearch;
-}
-
-export interface Result {
-    new_id: string;
-    id:     number;
-    plain:  string;
-    title:  string;
-}
-
-export interface UrlsGameSearch {
-    search: string;
-}
-
-
-// Object Types
-
-interface GameData {
-    priceNew: number;
-    priceOld: number;
-    shop: string;
+export interface PriceGameEntry {
+    id?: string;
+    deals: DealItem[];
 }
 
 export interface CurrentData {
-    game?: GameData[];
+    game?: PriceGameEntry[];
+}
+
+export interface HistoryLowEntry {
+    id?: string;
+    low?: MoneyValue;
+    shop?: NamedRef;
+    timestamp?: string;
 }
 
 export interface LowestData {
-    priceNew: number;
-    cut: number ;
-    shop: string;
+    lowest?: HistoryLowEntry[];
+    priceNew?: number;
+    cut?: number;
+    shop?: string;
+}
+
+export interface BundleTier {
+    price: MoneyValue;
+    games: GameSearchItem[];
+}
+
+export interface BundleItem {
+    id: number | string;
+    title: string;
+    page?: NamedRef;
+    url?: string;
+    isMature?: boolean;
+    publish?: string | Date;
+    expiry?: string | Date | null;
+    counts?: {
+        games?: number;
+        media?: number;
+    };
+    tiers?: BundleTier[];
 }
 
 export interface BundlesData {
-    bundles?: {
-        title: string;
-        bundle: string;
-        expiry: string;
-    }[];
+    bundles?: BundleItem[];
+}
+
+export interface GameAssets {
+    boxart?: string;
+    banner145?: string;
+    banner300?: string;
+    banner400?: string;
+    banner600?: string;
+}
+
+export interface GameInfoData {
+    id?: string;
+    title: string;
+    slug?: string;
+    earlyAccess?: boolean;
+    releaseDate?: string | null;
+    assets?: GameAssets;
+    developers?: NamedRef[];
+    publishers?: NamedRef[];
+    tags?: string[];
 }
