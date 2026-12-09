@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { BarList, Bold, Card, Text, Title } from "@tremor/react";
-import { CurrentData } from "../../types";
+import type { CurrentData, DealItem, PriceGameEntry } from "../../types";
 import { CurrencyCode, formatMoney } from "../../utils/currency";
 
 interface Props {
@@ -8,27 +8,11 @@ interface Props {
     currency?: CurrencyCode;
 }
 
-interface DealItem {
-    shop?: { name?: string };
-    price?: { amount?: number; currency?: string };
-    regular?: { amount?: number };
-    cut?: number;
-    drm?: { name?: string }[];
-    platforms?: { name?: string }[];
-    expiry?: string | null;
-    historyLow?: { amount?: number; currency?: string };
-    url?: string;
-}
-
-interface PriceGameEntry {
-    deals?: DealItem[];
-}
-
 type SortMode = "price" | "discount";
 
-function formatShortExpiry(expiry?: string | null): string | null {
+function formatShortExpiry(expiry?: string | Date | null): string | null {
     if (!expiry) return null;
-    const date = new Date(expiry);
+    const date = expiry instanceof Date ? expiry : new Date(expiry);
     if (Number.isNaN(date.getTime())) return null;
 
     return new Intl.DateTimeFormat("en-US", {
@@ -126,7 +110,7 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
                 const cutDiff = (b.cut ?? 0) - (a.cut ?? 0);
                 if (cutDiff !== 0) return cutDiff;
             }
-            return a.price!.amount! - b.price!.amount!;
+            return a.price.amount - b.price.amount;
         });
     }, [baseValidDeals, activePlatform, activeDrm, sortBy]);
 
@@ -135,19 +119,19 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
 
     const lowestPriceInList = useMemo(() => {
         if (!filteredAndSortedDeals.length) return null;
-        return Math.min(...filteredAndSortedDeals.map((d) => d.price!.amount!));
+        return Math.min(...filteredAndSortedDeals.map((d) => d.price.amount));
     }, [filteredAndSortedDeals]);
 
     const maxPriceInList = useMemo(() => {
         if (!filteredAndSortedDeals.length) return 1;
-        return Math.max(...filteredAndSortedDeals.map((d) => d.price!.amount!)) || 1;
+        return Math.max(...filteredAndSortedDeals.map((d) => d.price.amount)) || 1;
     }, [filteredAndSortedDeals]);
 
     const effectiveCurrency =
         (filteredAndSortedDeals[0]?.price?.currency as CurrencyCode) || currency;
 
-    const buildBarItem = (deal: DealItem) => {
-        const priceAmount = deal.price!.amount!;
+    const getDealMeta = (deal: DealItem) => {
+        const priceAmount = deal.price.amount;
         const drm = deal.drm?.map((d) => d.name).filter(Boolean).join(", ");
         const platforms = deal.platforms?.map((p) => p.name).filter(Boolean).join(", ");
         const cutTag = deal.cut && deal.cut > 0 ? `-${deal.cut}%` : null;
@@ -156,46 +140,60 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
 
         const hasHistoryLow = typeof deal.historyLow?.amount === "number";
         const lowTag = hasHistoryLow
-            ? `Low: ${formatMoney(deal.historyLow!.amount!, effectiveCurrency)}`
+            ? `Low: ${formatMoney(deal.historyLow!.amount, effectiveCurrency)}`
             : null;
 
         const isLowestInView =
             lowestPriceInList !== null && priceAmount === lowestPriceInList;
         const matchesOrBeatsLow =
-            hasHistoryLow && priceAmount <= deal.historyLow!.amount!;
+            hasHistoryLow && priceAmount <= deal.historyLow!.amount;
 
-        const badges = [
+        const baseDetails = [
             isLowestInView ? "Best" : null,
-            matchesOrBeatsLow ? "At/Below Low" : null,
-        ].filter(Boolean);
-
-        const details = [
-            ...badges,
             drm,
             platforms,
-            cutTag,
             expiryTag,
             lowTag,
         ].filter(Boolean);
 
-        const label =
-            details.length > 0
-                ? `${deal.shop!.name!} · ${details.join(" · ")}`
-                : deal.shop!.name!;
+        const mainLabel =
+            baseDetails.length > 0
+                ? `${deal.shop.name} · ${baseDetails.join(" · ")}`
+                : deal.shop.name;
 
         return {
-            name: label,
-            value: priceAmount,
-            href: deal.url,
-            target: "_blank",
+            mainLabel,
+            cutTag,
+            matchesOrBeatsLow,
         };
     };
 
-    const topRow = topDeal ? buildBarItem(topDeal) : null;
+    const topMeta = topDeal ? getDealMeta(topDeal) : null;
     const topBarWidthPercent = topDeal
-        ? Math.max(8, Math.min(100, Math.round((topDeal.price!.amount! / maxPriceInList) * 100)))
+        ? Math.max(28, Math.min(100, (topDeal.price.amount / maxPriceInList) * 100))
         : 100;
-    const restRows = remainingDeals.map(buildBarItem);
+
+    const restRows = remainingDeals.map((deal) => {
+        const meta = getDealMeta(deal);
+        const badges = [
+            meta.cutTag,
+            meta.matchesOrBeatsLow ? "At/Below Low" : null,
+        ].filter(Boolean);
+
+        const fullLabel =
+            badges.length > 0 ? `${meta.mainLabel} · ${badges.join(" · ")}` : meta.mainLabel;
+
+        return {
+            name: fullLabel,
+            value: deal.price.amount,
+            href: deal.url,
+            target: "_blank",
+        };
+    });
+
+    const countText = hasActiveFilters
+        ? `Showing ${filteredAndSortedDeals.length} of ${baseValidDeals.length} stores`
+        : `${filteredAndSortedDeals.length} stores`;
 
     return (
         <>
@@ -206,7 +204,9 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
                         <h3 className="text-tremor-title text-tremor-content-strong dark:text-dark-tremor-content-strong font-bold">
                             Data of all stores
                         </h3>
-                        <Text className="text-xs mt-1">Click any store row to open the offer</Text>
+                        <Text className="text-xs mt-1">
+                            Click any store row to open the offer in a new tab
+                        </Text>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 shadow-2xs">
@@ -258,14 +258,14 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
                             <button
                                 type="button"
                                 onClick={handleResetFilters}
-                                className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer"
+                                className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors"
                             >
                                 Reset
                             </button>
                         )}
 
-                        <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">
-                            {filteredAndSortedDeals.length}
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700">
+                            {countText}
                         </span>
                     </div>
                 </div>
@@ -299,23 +299,41 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
                     </div>
                 </div>
 
-                {filteredAndSortedDeals.length > 0 && topRow ? (
+                {filteredAndSortedDeals.length > 0 && topDeal && topMeta ? (
                     <div className="mt-4 space-y-2">
-                        <div className="flex items-center justify-between">
-                            <div className="flex-1 min-w-0 mr-4">
-                                <a
-                                    href={topRow.href}
-                                    target={topRow.target}
-                                    rel="noopener noreferrer"
-                                    style={{ width: `${topBarWidthPercent}%` }}
-                                    className="flex items-center justify-between gap-3 rounded-md bg-amber-200/80 hover:bg-amber-200 px-3 py-2 text-sm text-amber-950 transition-colors min-w-fit max-w-full"
-                                >
-                                    <span className="truncate">{topRow.name}</span>
+                        <div className="group relative flex items-center justify-between pr-20">
+                            <a
+                                href={topDeal.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ width: `${topBarWidthPercent}%` }}
+                                className="min-w-fit max-w-full flex items-center justify-between gap-3 rounded-md bg-amber-200/80 hover:bg-amber-200 px-3 py-2 text-sm text-amber-950 transition-colors"
+                            >
+                                <span className="whitespace-nowrap font-medium">
+                                    {topMeta.mainLabel}
+                                </span>
+                                <span className="flex items-center gap-1.5 shrink-0">
+                                    {topMeta.cutTag && (
+                                        <span className="rounded bg-amber-300/90 px-1.5 py-0.5 text-[11px] font-semibold text-amber-950">
+                                            {topMeta.cutTag}
+                                        </span>
+                                    )}
+                                    {topMeta.matchesOrBeatsLow && (
+                                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                            Low
+                                        </span>
+                                    )}
+                                    <span
+                                        aria-hidden="true"
+                                        className="text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                                    >
+                                        ↗
+                                    </span>
                                     <FlatCrownIcon />
-                                </a>
-                            </div>
-                            <span className="text-sm text-slate-700 tabular-nums shrink-0">
-                                {formatMoney(topRow.value, effectiveCurrency)}
+                                </span>
+                            </a>
+                            <span className="absolute right-0 text-sm font-medium text-slate-800 tabular-nums">
+                                {formatMoney(topDeal.price.amount, effectiveCurrency)}
                             </span>
                         </div>
 
@@ -334,7 +352,7 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
                             <button
                                 type="button"
                                 onClick={handleResetFilters}
-                                className="text-xs font-semibold px-3 py-1.5 rounded-md bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                                className="text-xs font-semibold px-3 py-1.5 rounded-md bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer transition-colors"
                             >
                                 Reset filters
                             </button>
