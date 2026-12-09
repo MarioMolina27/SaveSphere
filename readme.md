@@ -1,23 +1,34 @@
 # SaveSphere
 
-SaveSphere is a web application that allows users to compare prices of video games across different platforms, helping them find the most affordable option. This project was created as a learning exercise of Typescript and React Query. The application relies on key dependencies including React, React Query, Typescript, and Tremor.
+SaveSphere is a web application that allows users to compare video game prices across stores, inspect historical lows and price trends, check active bundles, and view supplementary game metadata and external links. Built with React, TypeScript, Tailwind CSS, and Tremor, it integrates data from the IsThereAnyDeal (ITAD) API.
 
-## ⚠️ **Attention:**  Currently, the application is not functioning due to issues with the external API. Price queries are not working correctly 
+## Key Features
 
-## Dependencies
-- React
-- React Query
-- Typescript
-- Tremor
+- **Live Price Comparison & History:** Compare current store deals, view historical low prices, track price history over time, and browse available bundles with currency switching.
+- **Game Statistics & Metadata:** Displays game artwork, developer/publisher info, release details, genre tags, store reviews, player and community stats, and external reference links (such as IsThereAnyDeal, Steam, SteamDB, ProtonDB, and PCGamingWiki).
+- **Two-Column Responsive Layout:** Organizes core pricing and chart components on the main column alongside a sidebar with external links, reviews, and community metrics, while keeping an empty state view when no game query is selected.
+- **Recent Games & Search:** Supports searching titles via the search bar and persists recently viewed games in `localStorage`.
+
+## Tech Stack
+
+- **React & TypeScript**
+- **Tailwind CSS & Tremor**
+- **IsThereAnyDeal (ITAD) API**
+- **Browser `localStorage`** (for recent games and user preferences)
 
 ## Project Configuration
 
-    1. Create a file named `.env` in the root directory of your project.
-    2. Add the following environment variable to the `.env` file: VITE_ITAD_API_KEY=your_api_key_here
-    3. 3. Save the changes to the `.env` file.
+1. Create a `.env` file in the root directory of the project.
+2. Add your IsThereAnyDeal API key:
+   ```env
+   VITE_ITAD_API_KEY=your_api_key_here
+   ```
+3. Save the `.env` file.
+
 ### Installation
 
-Run the following command to install all the required dependencies:
+Run the following commands to install dependencies and start the development server:
+
 ```console
 npm install
 npm run dev
@@ -25,5 +36,5 @@ npm run dev
 
 ## Future Enhancements
 
-- [ ]  Replace the placeholder game image with a real one from a dedicated API.
-- [ ]  Enhance the application's visual appeal by refining styles using Tailwind CSS.
+- [ ] Add additional external integrations or filters for deals and bundles.
+- [ ] Further refine responsive spacing and dark/light visual polish across all panels.

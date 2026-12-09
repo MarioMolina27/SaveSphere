@@ -131,7 +131,7 @@ export function SearchBar({
 			<section
 				ref={containerRef}
 				aria-label="Game search and navigation"
-				className="relative z-20 w-full rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-md shadow-xs px-5 sm:px-7 pt-7 pb-5 sm:pt-8 sm:pb-6"
+				className="relative z-10 w-full rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-md shadow-xs px-5 sm:px-7 pt-7 pb-5 sm:pt-8 sm:pb-6"
 			>
 				<div className="mt-1 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
 					{/* Marca + icono */}

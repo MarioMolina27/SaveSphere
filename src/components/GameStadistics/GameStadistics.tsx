@@ -180,7 +180,7 @@ export function GameStadistics({
                                 {tags.map((tag) => (
                                     <span
                                         key={tag}
-                                        className="text-xs px-2 py-0.5 rounded-md bg-slate-100 text-slate-700"
+                                        className="inline-flex items-center rounded-full border border-indigo-200/90 bg-indigo-50/90 px-3 py-0.5 text-xs font-semibold text-indigo-700"
                                     >
                                         {tag}
                                     </span>

@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/itad/:path*",
+      "destination": "https://api.isthereanydeal.com/:path*"
+    }
+  ]
+}
