@@ -1,18 +1,24 @@
 import { Card, Metric, Text, ProgressBar, Grid, Col, Title } from "@tremor/react";
 import { MainImage } from "../MainImage/MainImage";
-import { CurrentData, LowestData, GameInfo } from "../../types";
+import type {
+    CurrentData,
+    DealItem,
+    GameInfoData,
+    LowestData,
+    PriceGameEntry,
+} from "../../types";
 import { CurrencyCode, formatMoney } from "../../utils/currency";
 
 interface Props {
     currentData: CurrentData;
     lowestData: LowestData | undefined;
-    gameInfoData: GameInfo;
+    gameInfoData: GameInfoData;
     currency?: CurrencyCode;
 }
 
-function formatExpiryDate(expiry?: string | null): string | null {
+function formatExpiryDate(expiry?: string | Date | null): string | null {
     if (!expiry) return null;
-    const date = new Date(expiry);
+    const date = expiry instanceof Date ? expiry : new Date(expiry);
     if (Number.isNaN(date.getTime())) return null;
 
     return new Intl.DateTimeFormat("en-US", {
@@ -62,50 +68,75 @@ export function GameStadistics({
     gameInfoData,
     currency = "EUR",
 }: Props) {
-    const rawGames: any[] = Array.isArray(currentData?.game) ? currentData.game : [];
-    const deals: any[] = [...(rawGames[0]?.deals ?? [])].sort(
+    const rawGames: PriceGameEntry[] = Array.isArray(currentData?.game)
+        ? currentData.game
+        : [];
+
+    const deals: DealItem[] = [...(rawGames[0]?.deals ?? [])].sort(
         (a, b) => (a?.price?.amount ?? Infinity) - (b?.price?.amount ?? Infinity)
     );
     const bestDeal = deals[0];
 
-    const effectiveCurrency = (bestDeal?.price?.currency as CurrencyCode) || currency;
+    const effectiveCurrency =
+        (bestDeal?.price?.currency as CurrencyCode) || currency;
+    const currentAmount = bestDeal?.price?.amount;
     const currentShop = bestDeal?.shop?.name ?? "none";
-    const currentPrice = formatMoney(bestDeal?.price?.amount, effectiveCurrency);
-    const regularPrice = formatMoney(bestDeal?.regular?.amount, effectiveCurrency);
+    const currentPrice = formatMoney(currentAmount, effectiveCurrency);
+    const regularAmount = bestDeal?.regular?.amount;
+    const regularPrice = formatMoney(regularAmount, effectiveCurrency);
     const discountPercentage = bestDeal?.cut ?? 0;
 
-    const drmText = bestDeal?.drm?.map((d: any) => d.name).filter(Boolean).join(", ");
-    const platformsText = bestDeal?.platforms?.map((p: any) => p.name).filter(Boolean).join(", ");
+    const drmText = bestDeal?.drm
+        ?.map((d) => d.name)
+        .filter(Boolean)
+        .join(", ");
+    const platformsText = bestDeal?.platforms
+        ?.map((p) => p.name)
+        .filter(Boolean)
+        .join(", ");
     const dealMeta = [drmText, platformsText].filter(Boolean).join(" · ");
     const expiryLabel = formatExpiryDate(bestDeal?.expiry);
 
     const dealHistoryLow = bestDeal?.historyLow;
-    const lowestAmount = lowestData?.priceNew ?? dealHistoryLow?.amount;
+    const lowestAmount =
+        typeof lowestData?.priceNew === "number"
+            ? lowestData.priceNew
+            : dealHistoryLow?.amount;
     const lowestShop = lowestData?.shop ?? currentShop;
     const lowestCut =
         lowestData?.cut ??
         (typeof lowestAmount === "number" &&
-        typeof bestDeal?.regular?.amount === "number" &&
-        bestDeal.regular.amount > 0
-            ? Math.round(((bestDeal.regular.amount - lowestAmount) / bestDeal.regular.amount) * 100)
+        typeof regularAmount === "number" &&
+        regularAmount > 0
+            ? Math.round(((regularAmount - lowestAmount) / regularAmount) * 100)
             : 0);
     const lowestDateLabel = formatExpiryDate(dealHistoryLow?.timestamp);
 
-    const infoAny = gameInfoData as any;
+    let lowComparisonText: string | null = null;
+    if (typeof currentAmount === "number" && typeof lowestAmount === "number") {
+        if (currentAmount <= lowestAmount) {
+            lowComparisonText = "At or below historical low";
+        } else {
+            const diff = currentAmount - lowestAmount;
+            lowComparisonText = `${formatMoney(diff, effectiveCurrency)} above historical low`;
+        }
+    }
+
     const imageUrl =
-        infoAny?.assets?.banner600 ??
-        infoAny?.assets?.boxart ??
+        gameInfoData?.assets?.banner600 ??
+        gameInfoData?.assets?.boxart ??
         "/placeholder_img.webp";
 
-    const developers = normalizeNames(infoAny?.developers);
-    const publishers = normalizeNames(infoAny?.publishers);
-    const releaseLabel = formatReleaseDate(infoAny?.releaseDate);
-    const tags = normalizeNames(infoAny?.tags).slice(0, 4);
+    const developers = normalizeNames(gameInfoData?.developers);
+    const publishers = normalizeNames(gameInfoData?.publishers);
+    const releaseLabel = formatReleaseDate(gameInfoData?.releaseDate);
+    const tags = normalizeNames(gameInfoData?.tags).slice(0, 4);
 
     const studioMeta = [
         developers.length > 0 ? `Dev: ${developers.join(", ")}` : null,
         publishers.length > 0 ? `Pub: ${publishers.join(", ")}` : null,
         releaseLabel ? `Released: ${releaseLabel}` : null,
+        gameInfoData?.earlyAccess ? "Early Access" : null,
     ]
         .filter(Boolean)
         .join(" · ");
@@ -120,9 +151,13 @@ export function GameStadistics({
                     </div>
                     <div className="pt-1">
                         <Text className="uppercase tracking-wide text-xs">Name</Text>
-                        <Metric className="game-name mt-1 leading-tight">{gameInfoData.title}</Metric>
+                        <Metric className="game-name mt-1 leading-tight">
+                            {gameInfoData.title}
+                        </Metric>
                         {studioMeta && (
-                            <Text className="text-xs mt-1.5 text-slate-600">{studioMeta}</Text>
+                            <Text className="text-xs mt-1.5 text-slate-600">
+                                {studioMeta}
+                            </Text>
                         )}
                         {tags.length > 0 && (
                             <div className="flex flex-wrap gap-1.5 mt-2.5">
@@ -146,9 +181,7 @@ export function GameStadistics({
                             <Text className="font-semibold">{currentShop}</Text>
                         </div>
 
-                        {dealMeta && (
-                            <Text className="text-xs mb-2">{dealMeta}</Text>
-                        )}
+                        {dealMeta && <Text className="text-xs mb-2">{dealMeta}</Text>}
 
                         <div className="flex items-baseline gap-3 my-1">
                             <Metric>{currentPrice}</Metric>
@@ -157,9 +190,17 @@ export function GameStadistics({
                             )}
                         </div>
 
+                        {lowComparisonText && (
+                            <Text className="text-xs font-medium text-slate-600 mt-1">
+                                {lowComparisonText}
+                            </Text>
+                        )}
+
                         <div className="flex items-center justify-between mt-3 mb-2 gap-2">
                             <Text className="text-xs">
-                                {discountPercentage > 0 ? `${discountPercentage}% off` : "Regular price"}
+                                {discountPercentage > 0
+                                    ? `${discountPercentage}% off`
+                                    : "Regular price"}
                                 {expiryLabel ? ` · Ends ${expiryLabel}` : ""}
                             </Text>
                             {bestDeal?.url && (
@@ -174,7 +215,11 @@ export function GameStadistics({
                             )}
                         </div>
 
-                        <ProgressBar value={discountPercentage} color="slate" className="mt-2" />
+                        <ProgressBar
+                            value={discountPercentage}
+                            color="slate"
+                            className="mt-2"
+                        />
                     </Card>
 
                     <Card className="w-full p-6 rounded-xl shadow-sm">
@@ -183,7 +228,9 @@ export function GameStadistics({
                             <Text className="font-semibold">{lowestShop}</Text>
                         </div>
 
-                        <Metric className="my-1">{formatMoney(lowestAmount, effectiveCurrency)}</Metric>
+                        <Metric className="my-1">
+                            {formatMoney(lowestAmount, effectiveCurrency)}
+                        </Metric>
 
                         <Text className="mt-3 mb-2 text-xs">
                             {lowestCut > 0
