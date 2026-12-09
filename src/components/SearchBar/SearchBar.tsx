@@ -127,13 +127,13 @@ export function SearchBar({
 			debouncedQuery.length >= 2);
 
 	return (
-		<div className="w-full max-w-none px-2 sm:px-4 pt-3 sm:pt-4">
+		<div className="w-full max-w-[1460px] mx-auto px-3 sm:px-5 lg:px-6 pt-4 sm:pt-5">
 			<section
 				ref={containerRef}
 				aria-label="Game search and navigation"
-				className="relative z-20 w-full max-w-none rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-md shadow-xs px-4 sm:px-6 py-4"
+				className="relative z-20 w-full rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-md shadow-xs px-5 sm:px-7 pt-7 pb-5 sm:pt-8 sm:pb-6"
 			>
-				<div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+				<div className="mt-1 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
 					{/* Marca + icono */}
 					<div className="flex items-center gap-3.5 shrink-0">
 						<img

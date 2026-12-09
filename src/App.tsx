@@ -108,7 +108,7 @@ function App() {
 				}}
 			/>
 
-			<div className="relative z-10">
+			<div className="relative z-10 mb-5 pb-5">
 				<SearchBar
 					onSelectGame={handleSelectGame}
 					currency={currency}
