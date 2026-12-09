@@ -1,10 +1,10 @@
-.title{
-   font-family: 'Asap', sans-serif;
-   color: #577399 !important;
+.title {
+	font-family: "Asap", sans-serif;
+	color: #577399 !important;
 }
 
-.game-name{
-   color: #577399 !important;
+.game-name {
+	color: #577399 !important;
 }
 
 .content {
@@ -13,6 +13,6 @@
 	margin: 0 auto;
 }
 
-.text-result:hover{
-   background-color: #ecedf0 !important;
+.text-result:hover {
+	background-color: #ecedf0 !important;
 }
