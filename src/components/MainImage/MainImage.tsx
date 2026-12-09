@@ -1,16 +1,17 @@
-import React from 'react';
-import './MainImage.css';
+import "./MainImage.css";
 
 interface Props {
-    imageUrl: string;
+    imageUrl?: string;
 }
 
-export const MainImage: React.FC<Props> = ({ imageUrl }) => {
+export function MainImage({ imageUrl }: Props) {
     return (
-        <div >
-            <img src={imageUrl} alt="Main Image" className='main-image' />
-        </div>
+        <img
+            src={imageUrl || "/placeholder_img.webp"}
+            alt="Game cover"
+            onError={(e) => {
+                e.currentTarget.src = "/placeholder_img.webp";
+            }}
+        />
     );
-};
-
-
+}
