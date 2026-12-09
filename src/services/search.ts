@@ -1,21 +1,21 @@
-import type { GameSearchResponse } from '../new_types';
-//import { removeDuplicateResults } from '../utils/utils';
+import type { GameSearchItem } from "../types";
 
 const apiKey = import.meta.env.VITE_ITAD_API_KEY;
+const ITAD_BASE_URL = "/api/itad";
 
-export const fetchGameSearch = async (gameName: string) => {
-    if (gameName === '')  return []
-    const url = `https://api.isthereanydeal.com/games/search/v1?key=${apiKey}&title=${gameName}`;
-    try {
-        const response = await fetch(url);
+export const fetchGameSearch = async (gameName: string): Promise<GameSearchItem[]> => {
+	const trimmed = gameName.trim();
+	if (!trimmed) return [];
 
-        if (!response.ok) throw new Error('Error en la petición');
+	const url = `${ITAD_BASE_URL}/games/search/v1?key=${apiKey}&title=${encodeURIComponent(
+		trimmed
+	)}`;
 
-        let data = await response.json() as GameSearchResponse[] || undefined;
-        return data;
-    }
-    catch (error) {
-        throw error;
-    }
-}
+	const response = await fetch(url);
+	if (!response.ok) {
+		throw new Error(`Error en la petición (${response.status})`);
+	}
 
+	const data = (await response.json()) as GameSearchItem[] | undefined;
+	return Array.isArray(data) ? data : [];
+};

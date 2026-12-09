@@ -1,42 +1,318 @@
-import { Card, Metric, Text, ProgressBar, Grid, Col, Title  } from "@tremor/react";
+import { Card, Metric, Text, ProgressBar, Grid, Col, Title } from "@tremor/react";
 import { MainImage } from "../MainImage/MainImage";
-import { CurrentData, LowestData, GameInfo } from "../../types";
-
+import type {
+    CurrentData,
+    DealItem,
+    GameInfoData,
+    LowestData,
+    PriceGameEntry,
+} from "../../types";
+import { CurrencyCode, formatMoney } from "../../utils/currency";
+import { extractDealExtraInfo } from "../../utils/dealExtras";
 
 interface Props {
     currentData: CurrentData;
     lowestData: LowestData | undefined;
-    gameInfoData: GameInfo;
+    gameInfoData: GameInfoData;
+    currency?: CurrencyCode;
 }
 
-export function GameStadistics ({ currentData, lowestData, gameInfoData }: Props){
-    const game = currentData.game && currentData.game[0];
-    const discountPercentage = Math.round(((game?.priceOld ?? 0) - (game?.priceNew ?? 0)) / (game?.priceOld ?? 1) * 100);
-    
+function formatExpiryDate(expiry?: string | Date | null): string | null {
+    if (!expiry) return null;
+    const date = expiry instanceof Date ? expiry : new Date(expiry);
+    if (Number.isNaN(date.getTime())) return null;
 
-    return(
+    return new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+    }).format(date);
+}
+
+function normalizeNames(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    return value
+        .map((item) => {
+            if (typeof item === "string") return item.trim();
+            if (item && typeof item === "object" && "name" in item) {
+                const name = (item as { name?: unknown }).name;
+                return typeof name === "string" ? name.trim() : "";
+            }
+            return "";
+        })
+        .filter(Boolean);
+}
+
+function formatReleaseDate(value: unknown): string | null {
+    if (!value) return null;
+    if (typeof value === "number") return String(value);
+    if (typeof value === "string") {
+        const trimmed = value.trim();
+        if (!trimmed) return null;
+        if (/^\d{4}$/.test(trimmed)) return trimmed;
+        const parsed = new Date(trimmed);
+        if (!Number.isNaN(parsed.getTime())) {
+            return new Intl.DateTimeFormat("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+            }).format(parsed);
+        }
+        return trimmed;
+    }
+    return null;
+}
+
+export function GameStadistics({
+    currentData,
+    lowestData,
+    gameInfoData,
+    currency = "EUR",
+}: Props) {
+    const rawGames: PriceGameEntry[] = Array.isArray(currentData?.game)
+        ? currentData.game
+        : [];
+
+    const deals: DealItem[] = [...(rawGames[0]?.deals ?? [])].sort(
+        (a, b) => (a?.price?.amount ?? Infinity) - (b?.price?.amount ?? Infinity)
+    );
+    const bestDeal = deals[0];
+
+    const drmList = Array.from(
+        new Set(
+            (bestDeal?.drm ?? [])
+                .map((d) => d?.name?.trim())
+                .filter((name): name is string => Boolean(name))
+        )
+    );
+    const drmLabel = drmList.length > 0 ? drmList.join(" · ") : null;
+
+    const platformsList = Array.from(
+        new Set(
+            (bestDeal?.platforms ?? [])
+                .map((p) => p?.name?.trim())
+                .filter((name): name is string => Boolean(name))
+        )
+    );
+    const platformsLabel = platformsList.length > 0 ? platformsList.join(", ") : null;
+
+    const { voucherCode, voucherDiscountLabel, restrictions } =
+        extractDealExtraInfo(bestDeal);
+
+    const storeCount = deals.length;
+
+    const effectiveCurrency =
+        (bestDeal?.price?.currency as CurrencyCode) || currency;
+    const currentAmount = bestDeal?.price?.amount;
+    const currentShop = bestDeal?.shop?.name ?? "none";
+    const currentPrice = formatMoney(currentAmount, effectiveCurrency);
+    const regularAmount = bestDeal?.regular?.amount;
+    const regularPrice = formatMoney(regularAmount, effectiveCurrency);
+    const discountPercentage = bestDeal?.cut ?? 0;
+
+    const dealMeta = [drmLabel, platformsLabel].filter(Boolean).join(" · ");
+    const expiryLabel = formatExpiryDate(bestDeal?.expiry);
+
+    const dealHistoryLow = bestDeal?.historyLow;
+    const lowestAmount =
+        typeof lowestData?.priceNew === "number"
+            ? lowestData.priceNew
+            : dealHistoryLow?.amount;
+    const lowestShop = lowestData?.shop ?? currentShop;
+    const lowestCut =
+        lowestData?.cut ??
+        (typeof lowestAmount === "number" &&
+        typeof regularAmount === "number" &&
+        regularAmount > 0
+            ? Math.round(((regularAmount - lowestAmount) / regularAmount) * 100)
+            : 0);
+    const lowestDateLabel = formatExpiryDate(dealHistoryLow?.timestamp);
+
+    let lowComparisonText: string | null = null;
+    if (typeof currentAmount === "number" && typeof lowestAmount === "number") {
+        if (currentAmount <= lowestAmount) {
+            lowComparisonText = "At or below historical low";
+        } else {
+            const diff = currentAmount - lowestAmount;
+            lowComparisonText = `${formatMoney(diff, effectiveCurrency)} above historical low`;
+        }
+    }
+
+    const imageUrl =
+        gameInfoData?.assets?.banner600 ??
+        gameInfoData?.assets?.boxart ??
+        "/placeholder_img.webp";
+
+    const developers = normalizeNames(gameInfoData?.developers);
+    const publishers = normalizeNames(gameInfoData?.publishers);
+    const releaseLabel = formatReleaseDate(gameInfoData?.releaseDate);
+    const tags = normalizeNames(gameInfoData?.tags).slice(0, 4);
+
+    const studioMeta = [
+        developers.length > 0 ? `Dev: ${developers.join(", ")}` : null,
+        publishers.length > 0 ? `Pub: ${publishers.join(", ")}` : null,
+        releaseLabel ? `Released: ${releaseLabel}` : null,
+        gameInfoData?.earlyAccess ? "Early Access" : null,
+    ]
+        .filter(Boolean)
+        .join(" · ");
+
+    return (
         <>
-            <Title className="text-5xl font-bold mt-5 mb-9 title">GAME STADISTICS</Title>
-            <Grid numCols={2} className="gap-6">
-                <Col>
-                    <MainImage imageUrl="/placeholder_img.webp" />
-                    <Text className="mt-2">Name</Text>
-                    <Metric className="game-name">{gameInfoData.title}</Metric>
+            <Title className="text-5xl font-bold mt-5 mb-9 title">GAME STATISTICS</Title>
+            <Grid numCols={1} numColsMd={2} className="gap-8 items-start">
+                <Col className="flex flex-col gap-3">
+                    <div className="rounded-xl overflow-hidden shadow-sm">
+                        <MainImage imageUrl={imageUrl} />
+                    </div>
+                    <div className="pt-1">
+                        <Text className="uppercase tracking-wide text-xs">Name</Text>
+                        <Metric className="game-name mt-1 leading-tight">
+                            {gameInfoData.title}
+                        </Metric>
+                        {studioMeta && (
+                            <Text className="text-xs mt-1.5 text-slate-600">
+                                {studioMeta}
+                            </Text>
+                        )}
+                        {tags.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-2.5">
+                                {tags.map((tag) => (
+                                    <span
+                                        key={tag}
+                                        className="inline-flex items-center rounded-full border border-indigo-200/90 bg-indigo-50/90 px-3 py-0.5 text-xs font-semibold text-indigo-700"
+                                    >
+                                        {tag}
+                                    </span>
+                                ))}
+                            </div>
+                        )}
+                    </div>
                 </Col>
-                <Col>
-                    <Card className="max-w-xs mx-auto mb-7">
-                        <Text>Current price - {game?.shop ?? 'none'}</Text>
-                        <Metric>{game?.priceNew ?? 'none'}</Metric>
-                        <ProgressBar percentageValue={discountPercentage} color="slate" className="mt-3" />
+
+                <Col className="flex flex-col gap-6">
+                    <Card className="w-full p-6 rounded-xl shadow-sm">
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                            <Text className="font-medium">Current best price</Text>
+                            <Text className="font-semibold">{currentShop}</Text>
+                        </div>
+
+                        {(drmLabel || platformsLabel || voucherCode || storeCount > 0) && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    {drmLabel && (
+                                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                                            DRM: {drmLabel}
+                                        </span>
+                                    )}
+                                    {platformsLabel && (
+                                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                                            {platformsLabel}
+                                        </span>
+                                    )}
+                                    {voucherCode && (
+                                        <span className="rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                                            Code: {voucherCode}
+                                        </span>
+                                    )}
+                                </div>
+
+                                {storeCount > 0 && (
+                                    <Text className="text-xs text-slate-500">
+                                        {storeCount} {storeCount === 1 ? "store" : "stores"}
+                                    </Text>
+                                )}
+                            </div>
+                        )}
+
+                        {dealMeta && !drmLabel && !platformsLabel && (
+                            <Text className="text-xs mb-2">{dealMeta}</Text>
+                        )}
+
+                        <div className="flex items-baseline gap-3 my-1">
+                            <Metric>{currentPrice}</Metric>
+                            {discountPercentage > 0 && regularPrice !== "none" && (
+                                <Text className="line-through text-sm">{regularPrice}</Text>
+                            )}
+                        </div>
+
+                        {lowComparisonText && (
+                            <Text className="text-xs font-medium text-slate-600 mt-1">
+                                {lowComparisonText}
+                            </Text>
+                        )}
+
+                        {(voucherCode || restrictions.length > 0) && (
+                            <div className="mt-2.5 rounded-lg border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-xs text-amber-950 space-y-1">
+                                {voucherCode && (
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="font-semibold">Promo code:</span>
+                                        <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-900 border border-amber-200">
+                                            {voucherCode}
+                                        </code>
+                                        {voucherDiscountLabel && (
+                                            <span className="text-[11px] font-medium text-amber-800">
+                                                ({voucherDiscountLabel} extra)
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
+                                {restrictions.length > 0 && (
+                                    <p className="text-[11px] text-amber-900/90">
+                                        <span className="font-semibold">Restrictions:</span>{" "}
+                                        {restrictions.join(" · ")}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+
+                        <div className="flex items-center justify-between mt-3 mb-2 gap-2">
+                            <Text className="text-xs">
+                                {discountPercentage > 0
+                                    ? `${discountPercentage}% off`
+                                    : "Regular price"}
+                                {expiryLabel ? ` · Ends ${expiryLabel}` : ""}
+                            </Text>
+                            {bestDeal?.url && (
+                                <a
+                                    href={bestDeal.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs font-semibold hover:underline shrink-0"
+                                >
+                                    Go to store →
+                                </a>
+                            )}
+                        </div>
+
+                        <ProgressBar
+                            value={discountPercentage}
+                            color="slate"
+                            className="mt-2"
+                        />
                     </Card>
 
-                    <Card className="max-w-xs mx-auto">
-                        <Text>Lowest price - {lowestData?.shop ?? 'none'}</Text>
-                        <Metric>{lowestData?.priceNew ?? 'none'}</Metric>
-                        <ProgressBar percentageValue={lowestData?.cut ?? 0} color="slate" className="mt-3" />
+                    <Card className="w-full p-6 rounded-xl shadow-sm">
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                            <Text className="font-medium">Lowest price</Text>
+                            <Text className="font-semibold">{lowestShop}</Text>
+                        </div>
+
+                        <Metric className="my-1">
+                            {formatMoney(lowestAmount, effectiveCurrency)}
+                        </Metric>
+
+                        <Text className="mt-3 mb-2 text-xs">
+                            {lowestCut > 0
+                                ? `${lowestCut}% historical discount`
+                                : "No discount recorded"}
+                            {lowestDateLabel ? ` · Recorded ${lowestDateLabel}` : ""}
+                        </Text>
+
+                        <ProgressBar value={lowestCut} color="slate" className="mt-2" />
                     </Card>
                 </Col>
             </Grid>
         </>
-    )
+    );
 }

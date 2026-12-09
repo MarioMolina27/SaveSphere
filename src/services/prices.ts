@@ -1,124 +1,245 @@
-import { GameCurrent, GameLowest, GameBundle, GameInfo, LowestData} from '../types';
-import { BundleResponse } from '../new_types';
+import {
+	CurrencyCode,
+	getCountryForCurrency,
+	getSavedCurrency,
+} from "../utils/currency";
+import type { PriceHistoryData, PriceHistoryPoint } from "../types";
 
 const apiKey = import.meta.env.VITE_ITAD_API_KEY;
+const ITAD_BASE_URL = "/api/itad";
 
-export const fetchPrices = async (gameIds: string[]) => {
-  gameIds = ['01849783-6a26-7147-ab32-71804ca47e8e',]
-  const url = `https://api.isthereanydeal.com/games/prices/v2?key=${apiKey}`;
+interface RawBundleItem {
+	title?: string;
+	page?: {
+		name?: string;
+	};
+	expiry?: string;
+}
 
+interface RawHistoryEntry {
+	timestamp?: string | number;
+	date?: string;
+	shop?: {
+		id?: number | string;
+		name?: string;
+	} | string;
+	deal?: {
+		price?: {
+			amount?: number;
+			currency?: string;
+		};
+		regular?: {
+			amount?: number;
+			currency?: string;
+		};
+		cut?: number;
+	};
+}
 
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify(gameIds),
-    });
+function normalizeHistoryEntries(rawList: RawHistoryEntry[]): PriceHistoryPoint[] {
+	const parsed: PriceHistoryPoint[] = [];
 
-    if (!response.ok) throw new Error('Error en la petición');
+	for (const item of rawList) {
+		const rawPrice =
+			typeof item?.deal?.price?.amount === "number"
+				? item.deal.price.amount
+				: null;
 
-    const data = await response.json();
-    console.log(data);
+		if (typeof rawPrice !== "number" || Number.isNaN(rawPrice)) continue;
 
-    // for (const game of Object.values(data.data)) {
-    //   if (game.list?.length) {
-    //     prices.push(...game.list.map((item: any) => ({
-    //       priceNew: item.price_new,
-    //       priceOld: item.price_old,
-    //       shop: item.shop.name,
-    //     })));
-    //   }
-    // }
+		const rawTime = item?.timestamp ?? item?.date;
+		const dateObj =
+			typeof rawTime === "number"
+				? new Date(rawTime < 1e12 ? rawTime * 1000 : rawTime)
+				: rawTime
+				? new Date(rawTime)
+				: null;
 
-    return data;
-  } catch (error) {
-    console.log(error)
-    console.error('Error al realizar la petición:', error);
-    throw error;
-  }
+		if (!dateObj || Number.isNaN(dateObj.getTime())) continue;
+
+		const shopName =
+			typeof item?.shop === "string"
+				? item.shop
+				: typeof item?.shop?.name === "string"
+				? item.shop.name
+				: undefined;
+
+		parsed.push({
+			timestamp: dateObj.getTime(),
+			date: new Intl.DateTimeFormat("en-US", {
+				month: "short",
+				day: "numeric",
+				year: "2-digit",
+			}).format(dateObj),
+			price: rawPrice,
+			cut: typeof item?.deal?.cut === "number" ? item.deal.cut : undefined,
+			shop: shopName,
+		});
+	}
+
+	parsed.sort((a, b) => a.timestamp - b.timestamp);
+	return parsed;
+}
+
+export const fetchPrices = async (
+	gameIds: string[],
+	currency: CurrencyCode = getSavedCurrency()
+) => {
+	if (!gameIds.length) return [];
+
+	const country = getCountryForCurrency(currency);
+	const url = `${ITAD_BASE_URL}/games/prices/v2?key=${apiKey}&country=${country}&nondeals=true`;
+
+	try {
+		const response = await fetch(url, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Accept: "application/json",
+			},
+			body: JSON.stringify(gameIds),
+		});
+
+		if (!response.ok) throw new Error("Error en la petición");
+
+		return await response.json();
+	} catch (error) {
+		console.error("Error al realizar la petición de precios:", error);
+		throw error;
+	}
 };
 
-export const fetchLowPrice = async (gameName: string) => {
-  const url = `https://api.isthereanydeal.com/games/historylow/v1?key=${apiKey}`
-  try {
-    const response = await fetch(url,{
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify(gameName),
-    });
+export const fetchLowPrice = async (
+	gameName: string,
+	currency: CurrencyCode = getSavedCurrency()
+) => {
+	const country = getCountryForCurrency(currency);
+	const url = `${ITAD_BASE_URL}/games/historylow/v1?key=${apiKey}&country=${country}`;
 
-    if (!response.ok) throw new Error('Error en la petición');
+	try {
+		const response = await fetch(url, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Accept: "application/json",
+			},
+			body: JSON.stringify([gameName]),
+		});
 
-    const data = await response.json();
-    const firstGame: GameLowest | undefined = Object.values(data.data)[0] as GameLowest;
+		if (!response.ok) throw new Error("Error en la petición");
 
-    if (firstGame) {
-      const { price, cut, shop } = firstGame;
+		const data = await response.json();
+		const firstGame = data?.[0]?.low;
 
-      return {
-        priceNew: price,
-        cut,
-        shop: shop.name,
-      };
-    } else {
-      console.log("No se encontraron datos de juegos.");
-    }
-  } catch (error) {
-    console.error('Error al realizar la petición:', error);
-    throw error;
-  }
+		if (firstGame) {
+			const { price, cut, shop } = firstGame;
+
+			return {
+				priceNew: price?.amount,
+				cut,
+				shop: shop?.name,
+			};
+		}
+
+		return null;
+	} catch (error) {
+		console.error("Error al realizar la petición de mínimo histórico:", error);
+		throw error;
+	}
 };
 
 export const fetchBundles = async (gameName: string) => {
-  const url = `https://api.isthereanydeal.com/games/bundles/v2?key=${apiKey}&id=${gameName}`;
-  try {
-    const response = await fetch(url);
+	const url = `${ITAD_BASE_URL}/games/bundles/v2?key=${apiKey}&id=${gameName}`;
 
-    if (!response.ok) throw new Error('Error en la petición');
+	try {
+		const response = await fetch(url);
 
-    const data = await response.json();
-    console.log(data);
-    let bundles;
-    if(data.length === 0) {
-      bundles = [];
-    }
-    else{
-      const bundles: BundleResponse[] = data.list.map((bundle: BundleResponse) => ({
-        title: bundle.title,
-        bundle: bundle.page.name,
-        expiry: bundle.expiry,
-      }));
-    }
+		if (!response.ok) throw new Error("Error en la petición");
 
-    console.log(bundles);
+		const data = await response.json();
 
-    return bundles;
+		if (Array.isArray(data?.list) && data.list.length > 0) {
+			return (data.list as RawBundleItem[]).map((bundle) => ({
+				title: bundle.title,
+				bundle: bundle.page?.name,
+				expiry: bundle.expiry,
+			}));
+		}
 
-  } catch (error) {
-    console.error('Error al realizar la petición:', error);
-    throw error;
-  }
-}
+		return [];
+	} catch (error) {
+		console.error("Error al realizar la petición de bundles:", error);
+		throw error;
+	}
+};
 
 export const fetchGameInfo = async (gameName: string) => {
-  console.log(gameName);
-  const url = `https://api.isthereanydeal.com/games/info/v2?key=${apiKey}&id=${gameName}`;
-  try {
-    const response = await fetch(url);
+	const url = `${ITAD_BASE_URL}/games/info/v2?key=${apiKey}&id=${gameName}`;
 
-    if (!response.ok) throw new Error('Error en la petición');
+	try {
+		const response = await fetch(url);
 
-    const data = await response.json();
-    console.log(data);
-    return data;
-  } catch (error) {
-    console.error('Error al realizar la petición:', error);
-    throw error;
-  }
-}
+		if (!response.ok) throw new Error("Error en la petición");
+
+		return await response.json();
+	} catch (error) {
+		console.error("Error al realizar la petición de información del juego:", error);
+		throw error;
+	}
+};
+
+export const fetchPriceHistory = async (
+	gameId: string,
+	currency: CurrencyCode = getSavedCurrency()
+): Promise<PriceHistoryData> => {
+	const trimmedId = gameId.trim();
+	if (!trimmedId) {
+		return { points: [] };
+	}
+
+	const country = getCountryForCurrency(currency);
+	const params = new URLSearchParams({
+		key: apiKey ?? "",
+		id: trimmedId,
+		country,
+	});
+
+	const url = `${ITAD_BASE_URL}/games/history/v2?${params.toString()}`;
+
+	try {
+		const response = await fetch(url, {
+			headers: { Accept: "application/json" },
+		});
+
+		if (!response.ok) {
+			return { points: [] };
+		}
+
+		const payload: unknown = await response.json();
+
+		const entries: RawHistoryEntry[] = Array.isArray(payload)
+			? (payload as RawHistoryEntry[])
+			: payload && typeof payload === "object"
+			? Array.isArray((payload as Record<string, unknown>).history)
+				? ((payload as Record<string, unknown>).history as RawHistoryEntry[])
+				: Array.isArray((payload as Record<string, unknown>).data)
+				? ((payload as Record<string, unknown>).data as RawHistoryEntry[])
+				: []
+			: [];
+
+		const points = normalizeHistoryEntries(entries);
+		if (points.length === 0) {
+			return { points: [] };
+		}
+
+		const prices = points.map((p) => p.price);
+		return {
+			points,
+			lowestPrice: Math.min(...prices),
+			highestPrice: Math.max(...prices),
+		};
+	} catch (error) {
+		console.error("Error al realizar la petición de historial de precios:", error);
+		return { points: [] };
+	}
+};
