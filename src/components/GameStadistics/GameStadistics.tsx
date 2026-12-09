@@ -77,6 +77,37 @@ export function GameStadistics({
     );
     const bestDeal = deals[0];
 
+    // Dentro de GameStadistics (a partir de `deals` y `bestDeal`):
+    const drmList = Array.from(
+        new Set(
+            (bestDeal?.drm ?? [])
+                .map((d) => d?.name?.trim())
+                .filter((name): name is string => Boolean(name))
+        )
+    );
+    const drmLabel = drmList.length > 0 ? drmList.join(" · ") : null;
+
+    const platformsList = Array.from(
+        new Set(
+            (bestDeal?.platforms ?? [])
+                .map((p) => p?.name?.trim())
+                .filter((name): name is string => Boolean(name))
+        )
+    );
+    const platformsLabel = platformsList.length > 0 ? platformsList.join(", ") : null;
+
+    const dealAny = bestDeal as Record<string, unknown> | undefined;
+    const voucherObj =
+        dealAny?.voucher && typeof dealAny.voucher === "object"
+            ? (dealAny.voucher as { code?: string; discount?: number })
+            : undefined;
+    const voucherCode =
+        typeof voucherObj?.code === "string" && voucherObj.code.trim().length > 0
+            ? voucherObj.code.trim()
+            : null;
+
+    const storeCount = deals.length;
+
     const effectiveCurrency =
         (bestDeal?.price?.currency as CurrencyCode) || currency;
     const currentAmount = bestDeal?.price?.amount;
@@ -141,7 +172,7 @@ export function GameStadistics({
         .filter(Boolean)
         .join(" · ");
 
-    return (
+   return (
         <>
             <Title className="text-5xl font-bold mt-5 mb-9 title">GAME STATISTICS</Title>
             <Grid numCols={1} numColsMd={2} className="gap-8 items-start">
@@ -181,7 +212,37 @@ export function GameStadistics({
                             <Text className="font-semibold">{currentShop}</Text>
                         </div>
 
-                        {dealMeta && <Text className="text-xs mb-2">{dealMeta}</Text>}
+                        {(drmLabel || platformsLabel || voucherCode || storeCount > 0) && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    {drmLabel && (
+                                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                                            DRM: {drmLabel}
+                                        </span>
+                                    )}
+                                    {platformsLabel && (
+                                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                                            {platformsLabel}
+                                        </span>
+                                    )}
+                                    {voucherCode && (
+                                        <span className="rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                                            Code: {voucherCode}
+                                        </span>
+                                    )}
+                                </div>
+
+                                {storeCount > 0 && (
+                                    <Text className="text-xs text-slate-500">
+                                        {storeCount} {storeCount === 1 ? "store" : "stores"}
+                                    </Text>
+                                )}
+                            </div>
+                        )}
+
+                        {dealMeta && !drmLabel && !platformsLabel && (
+                            <Text className="text-xs mb-2">{dealMeta}</Text>
+                        )}
 
                         <div className="flex items-baseline gap-3 my-1">
                             <Metric>{currentPrice}</Metric>
