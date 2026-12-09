@@ -37,6 +37,19 @@ function formatShortExpiry(expiry?: string | null): string | null {
     }).format(date);
 }
 
+function FlatCrownIcon() {
+    return (
+        <svg
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            className="w-4 h-4 text-amber-600 shrink-0"
+            aria-hidden="true"
+        >
+            <path d="M3 18h18v2H3v-2zm0-11 5.2 4.5L12 5l3.8 6.5L21 7l-1.5 9h-15L3 7z" />
+        </svg>
+    );
+}
+
 export function PriceChart({ currentData, currency = "EUR" }: Props) {
     const [selectedPlatform, setSelectedPlatform] = useState<string>("ALL");
     const [selectedDrm, setSelectedDrm] = useState<string>("ALL");
@@ -117,15 +130,23 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
         });
     }, [baseValidDeals, activePlatform, activeDrm, sortBy]);
 
+    const topDeal = filteredAndSortedDeals[0];
+    const remainingDeals = filteredAndSortedDeals.slice(1);
+
     const lowestPriceInList = useMemo(() => {
         if (!filteredAndSortedDeals.length) return null;
         return Math.min(...filteredAndSortedDeals.map((d) => d.price!.amount!));
     }, [filteredAndSortedDeals]);
 
+    const maxPriceInList = useMemo(() => {
+        if (!filteredAndSortedDeals.length) return 1;
+        return Math.max(...filteredAndSortedDeals.map((d) => d.price!.amount!)) || 1;
+    }, [filteredAndSortedDeals]);
+
     const effectiveCurrency =
         (filteredAndSortedDeals[0]?.price?.currency as CurrencyCode) || currency;
 
-    const gameData = filteredAndSortedDeals.map((deal) => {
+    const buildBarItem = (deal: DealItem) => {
         const priceAmount = deal.price!.amount!;
         const drm = deal.drm?.map((d) => d.name).filter(Boolean).join(", ");
         const platforms = deal.platforms?.map((p) => p.name).filter(Boolean).join(", ");
@@ -168,7 +189,13 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
             href: deal.url,
             target: "_blank",
         };
-    });
+    };
+
+    const topRow = topDeal ? buildBarItem(topDeal) : null;
+    const topBarWidthPercent = topDeal
+        ? Math.max(8, Math.min(100, Math.round((topDeal.price!.amount! / maxPriceInList) * 100)))
+        : 100;
+    const restRows = remainingDeals.map(buildBarItem);
 
     return (
         <>
@@ -238,7 +265,7 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
                         )}
 
                         <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">
-                            {gameData.length}
+                            {filteredAndSortedDeals.length}
                         </span>
                     </div>
                 </div>
@@ -272,13 +299,34 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
                     </div>
                 </div>
 
-                {gameData.length > 0 ? (
-                    <BarList
-                        data={gameData}
-                        valueFormatter={(value) => formatMoney(value, effectiveCurrency)}
-                        className="mt-4"
-                        color="indigo"
-                    />
+                {filteredAndSortedDeals.length > 0 && topRow ? (
+                    <div className="mt-4 space-y-2">
+                        <div className="flex items-center justify-between">
+                            <div className="flex-1 min-w-0 mr-4">
+                                <a
+                                    href={topRow.href}
+                                    target={topRow.target}
+                                    rel="noopener noreferrer"
+                                    style={{ width: `${topBarWidthPercent}%` }}
+                                    className="flex items-center justify-between gap-3 rounded-md bg-amber-200/80 hover:bg-amber-200 px-3 py-2 text-sm text-amber-950 transition-colors min-w-fit max-w-full"
+                                >
+                                    <span className="truncate">{topRow.name}</span>
+                                    <FlatCrownIcon />
+                                </a>
+                            </div>
+                            <span className="text-sm text-slate-700 tabular-nums shrink-0">
+                                {formatMoney(topRow.value, effectiveCurrency)}
+                            </span>
+                        </div>
+
+                        {restRows.length > 0 && (
+                            <BarList
+                                data={restRows}
+                                valueFormatter={(value) => formatMoney(value, effectiveCurrency)}
+                                color="indigo"
+                            />
+                        )}
+                    </div>
                 ) : (
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                         <Text>No store prices match the selected filters.</Text>

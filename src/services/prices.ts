@@ -1,5 +1,3 @@
-import { GameCurrent, GameLowest, GameBundle, GameInfo, LowestData } from '../types';
-import { BundleResponse } from '../new_types';
 import { CurrencyCode, getCountryForCurrency } from '../utils/currency';
 
 const apiKey = import.meta.env.VITE_ITAD_API_KEY;
@@ -26,12 +24,9 @@ export const fetchPrices = async (
 
     if (!response.ok) throw new Error('Error en la petición');
 
-    const data = await response.json();
-    console.log(data);
-    return data;
+    return await response.json();
   } catch (error) {
-    console.log(error);
-    console.error('Error al realizar la petición:', error);
+    console.error('Error al realizar la petición de precios:', error);
     throw error;
   }
 };
@@ -61,12 +56,11 @@ export const fetchLowPrice = async (gameName: string) => {
         cut,
         shop: shop.name,
       };
-    } else {
-      console.log('No se encontraron datos de juegos.');
-      return null;
     }
+
+    return null;
   } catch (error) {
-    console.error('Error al realizar la petición:', error);
+    console.error('Error al realizar la petición de mínimo histórico:', error);
     throw error;
   }
 };
@@ -79,38 +73,32 @@ export const fetchBundles = async (gameName: string) => {
     if (!response.ok) throw new Error('Error en la petición');
 
     const data = await response.json();
-    console.log(data);
 
-    let bundles: BundleResponse[] = [];
-    if (data.list?.length) {
-      bundles = data.list.map((bundle: BundleResponse) => ({
+    if (Array.isArray(data?.list) && data.list.length > 0) {
+      return data.list.map((bundle: any) => ({
         title: bundle.title,
-        bundle: bundle.page.name,
+        bundle: bundle.page?.name,
         expiry: bundle.expiry,
       }));
     }
 
-    console.log(bundles);
-    return bundles;
+    return [];
   } catch (error) {
-    console.error('Error al realizar la petición:', error);
+    console.error('Error al realizar la petición de bundles:', error);
     throw error;
   }
 };
 
 export const fetchGameInfo = async (gameName: string) => {
-  console.log(gameName);
   const url = `${ITAD_BASE_URL}/games/info/v2?key=${apiKey}&id=${gameName}`;
   try {
     const response = await fetch(url);
 
     if (!response.ok) throw new Error('Error en la petición');
 
-    const data = await response.json();
-    console.log(data);
-    return data;
+    return await response.json();
   } catch (error) {
-    console.error('Error al realizar la petición:', error);
+    console.error('Error al realizar la petición de información del juego:', error);
     throw error;
   }
 };
