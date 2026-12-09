@@ -7,7 +7,9 @@ interface Props {
 
 interface DealItem {
     shop?: { name?: string };
-    price?: { amount?: number };
+    price?: { amount?: number; currency?: string };
+    drm?: { name?: string }[];
+    url?: string;
 }
 
 interface PriceGameEntry {
@@ -23,29 +25,55 @@ export function PriceChart({ currentData }: Props) {
 
     const gameData = firstGameDeals
         .filter((deal) => deal?.shop?.name && typeof deal?.price?.amount === "number")
-        .map((deal) => ({
-            name: deal.shop!.name!,
-            value: deal.price!.amount!,
-        }));
+        .sort((a, b) => a.price!.amount! - b.price!.amount!)
+        .map((deal) => {
+            const drmLabel = deal.drm?.length
+                ? ` · ${deal.drm.map((d) => d.name).join(", ")}`
+                : "";
+
+            return {
+                name: `${deal.shop!.name!}${drmLabel}`,
+                value: deal.price!.amount!,
+                href: deal.url,
+                target: "_blank",
+            };
+        });
+
+    const currency = firstGameDeals[0]?.price?.currency ?? "USD";
+
+    const formatPrice = (value: number) =>
+        new Intl.NumberFormat("es-ES", {
+            style: "currency",
+            currency,
+        }).format(value);
 
     return (
         <>
             <Title className="text-5xl font-bold mt-20 title mb-9">PRICES</Title>
-            <Card>
-                <h3 className="text-tremor-title text-tremor-content-strong dark:text-dark-tremor-content-strong font-bold mb-3">
-                    Data of all stores
-                </h3>
+            <Card className="p-6 rounded-xl shadow-sm">
+                <div className="mb-5">
+                    <h3 className="text-tremor-title text-tremor-content-strong dark:text-dark-tremor-content-strong font-bold">
+                        Data of all stores
+                    </h3>
+                    <Text className="text-xs mt-1">Click any store row to open the offer</Text>
+                </div>
 
-                <Flex>
+                <Flex className="pb-2 border-b">
                     <Text>
-                        <Bold>Shop</Bold>
+                        <Bold>Shop & DRM</Bold>
                     </Text>
                     <Text>
                         <Bold>Prices</Bold>
                     </Text>
                 </Flex>
+
                 {gameData.length > 0 ? (
-                    <BarList data={gameData} className="mt-2" color="indigo" />
+                    <BarList
+                        data={gameData}
+                        valueFormatter={formatPrice}
+                        className="mt-4"
+                        color="indigo"
+                    />
                 ) : (
                     <Text className="mt-4">No store prices available.</Text>
                 )}

@@ -17,17 +17,32 @@ function App() {
 	};	  
 
 	return (
-		<div className="content">
-			<SearchBar onSearch={handleSearch} />
-			{!isLoading && !isError && currentData && lowestData && bundlesData && gameInfoData && (
-				<>
-					<GameStadistics currentData={currentData} lowestData={lowestData.lowest} gameInfoData={gameInfoData.gameInfo} />
-					<PriceChart currentData={currentData} />
-					<Bundles bundles={bundlesData} />
-				</>
-			)}
-		</div>
-	);
+	<div className="content">
+		<SearchBar onSearch={handleSearch} />
+
+		{isLoading && (
+			<p className="text-center text-slate-500 my-12">Loading game prices...</p>
+		)}
+
+		{isError && (
+			<p className="text-center text-red-600 my-12">
+				Could not load game data. Please try another title.
+			</p>
+		)}
+
+		{!isLoading && !isError && currentData && lowestData && bundlesData && gameInfoData && (
+			<>
+				<GameStadistics
+					currentData={currentData}
+					lowestData={lowestData.lowest}
+					gameInfoData={gameInfoData.gameInfo}
+				/>
+				<PriceChart currentData={currentData} />
+				<Bundles bundles={bundlesData} />
+			</>
+		)}
+	</div>
+);
 }
 
 export default App;
