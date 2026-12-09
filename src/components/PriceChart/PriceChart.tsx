@@ -1,8 +1,10 @@
 import { BarList, Bold, Card, Flex, Text, Title } from "@tremor/react";
 import { CurrentData } from "../../types";
+import { CurrencyCode, formatMoney } from "../../utils/currency";
 
 interface Props {
     currentData: CurrentData;
+    currency?: CurrencyCode;
 }
 
 interface DealItem {
@@ -16,7 +18,7 @@ interface PriceGameEntry {
     deals?: DealItem[];
 }
 
-export function PriceChart({ currentData }: Props) {
+export function PriceChart({ currentData, currency = "EUR" }: Props) {
     const rawGames: PriceGameEntry[] = Array.isArray(currentData?.game)
         ? currentData.game
         : [];
@@ -38,14 +40,6 @@ export function PriceChart({ currentData }: Props) {
                 target: "_blank",
             };
         });
-
-    const currency = firstGameDeals[0]?.price?.currency ?? "USD";
-
-    const formatPrice = (value: number) =>
-        new Intl.NumberFormat("es-ES", {
-            style: "currency",
-            currency,
-        }).format(value);
 
     return (
         <>
@@ -70,7 +64,7 @@ export function PriceChart({ currentData }: Props) {
                 {gameData.length > 0 ? (
                     <BarList
                         data={gameData}
-                        valueFormatter={formatPrice}
+                        valueFormatter={(value) => formatMoney(value, currency)}
                         className="mt-4"
                         color="indigo"
                     />

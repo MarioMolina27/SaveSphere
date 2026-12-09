@@ -1,29 +1,30 @@
 import { Card, Metric, Text, ProgressBar, Grid, Col, Title } from "@tremor/react";
 import { MainImage } from "../MainImage/MainImage";
 import { CurrentData, LowestData, GameInfo } from "../../types";
+import { CurrencyCode, formatMoney } from "../../utils/currency";
 
 interface Props {
     currentData: CurrentData;
     lowestData: LowestData | undefined;
     gameInfoData: GameInfo;
+    currency?: CurrencyCode;
 }
 
-export function GameStadistics({ currentData, lowestData, gameInfoData }: Props) {
+export function GameStadistics({
+    currentData,
+    lowestData,
+    gameInfoData,
+    currency = "EUR",
+}: Props) {
     const rawGames: any[] = Array.isArray(currentData?.game) ? currentData.game : [];
     const deals: any[] = [...(rawGames[0]?.deals ?? [])].sort(
         (a, b) => (a?.price?.amount ?? Infinity) - (b?.price?.amount ?? Infinity)
     );
     const bestDeal = deals[0];
 
-    const currency = bestDeal?.price?.currency ?? "USD";
-    const formatPrice = (amount?: number) =>
-        typeof amount === "number"
-            ? new Intl.NumberFormat("es-ES", { style: "currency", currency }).format(amount)
-            : "none";
-
     const currentShop = bestDeal?.shop?.name ?? "none";
-    const currentPrice = formatPrice(bestDeal?.price?.amount);
-    const regularPrice = formatPrice(bestDeal?.regular?.amount);
+    const currentPrice = formatMoney(bestDeal?.price?.amount, currency);
+    const regularPrice = formatMoney(bestDeal?.regular?.amount, currency);
     const discountPercentage = bestDeal?.cut ?? 0;
 
     const imageUrl =
@@ -84,7 +85,7 @@ export function GameStadistics({ currentData, lowestData, gameInfoData }: Props)
                             <Text className="font-semibold">{lowestData?.shop ?? "none"}</Text>
                         </div>
 
-                        <Metric className="my-1">{formatPrice(lowestData?.priceNew)}</Metric>
+                        <Metric className="my-1">{formatMoney(lowestData?.priceNew, currency)}</Metric>
 
                         <Text className="mt-3 mb-2 text-xs">
                             {lowestData?.cut
