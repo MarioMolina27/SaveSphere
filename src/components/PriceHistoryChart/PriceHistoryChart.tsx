@@ -76,9 +76,11 @@ export function PriceHistoryChart({
 	currency = "EUR",
 	isLoading = false,
 }: Props) {
+	const rawPoints = historyData?.points;
+
 	const points = useMemo(() => {
-		return Array.isArray(historyData?.points) ? historyData.points : [];
-	}, [historyData]);
+		return Array.isArray(rawPoints) ? rawPoints : [];
+	}, [rawPoints]);
 
 	const chartData = useMemo<HistoryChartPoint[]>(() => {
 		const byDate = new Map<string, { price: number; shop?: string }>();

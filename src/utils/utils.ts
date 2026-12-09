@@ -18,8 +18,18 @@ export function formatingQuery(query: string) {
 export function removeDuplicateResults(
   response: GameSearchResponse
 ): GameSearchResponse {
-  const rawList = response?.data?.results ?? response?.results ?? response?.items;
-  if (!Array.isArray(rawList)) {
+  const rawData = response?.data as
+    | GameSearchItem[]
+    | { results?: GameSearchItem[] }
+    | undefined;
+
+  const rawList: GameSearchItem[] = Array.isArray(rawData)
+    ? rawData
+    : rawData && Array.isArray(rawData.results)
+      ? rawData.results
+      : [];
+
+  if (rawList.length === 0) {
     return response;
   }
 
@@ -33,18 +43,12 @@ export function removeDuplicateResults(
     return true;
   });
 
-  if (response.data) {
+  if (Array.isArray(rawData)) {
     return {
       ...response,
-      data: {
-        ...response.data,
-        results: filteredResults,
-      },
+      data: filteredResults,
     };
   }
 
-  return {
-    ...response,
-    results: filteredResults,
-  };
+  return response;
 }

@@ -185,7 +185,9 @@ function normalizeBundles(rawBundles: unknown): BundlesData | BundleItem[] | und
 
 	const sourceList = Array.isArray(rawBundles)
 		? rawBundles
-		: typeof rawBundles === "object" && "bundles" in rawBundles && Array.isArray((rawBundles as { bundles?: unknown }).bundles)
+		: typeof rawBundles === "object" &&
+			  "bundles" in rawBundles &&
+			  Array.isArray((rawBundles as { bundles?: unknown }).bundles)
 			? (rawBundles as { bundles: unknown[] }).bundles
 			: null;
 
@@ -285,6 +287,7 @@ function App() {
 
 	const info = (gameInfoData?.gameInfo || null) as GameInfoPayload | null;
 	const normalizedBundles = useMemo(() => normalizeBundles(bundlesData), [bundlesData]);
+	const reviews = info?.reviews ?? [];
 
 	const externalLinks = useMemo(() => {
 		const links: Array<{ label: string; href: string }> = [];
@@ -398,14 +401,14 @@ function App() {
 								</section>
 							)}
 
-							{Array.isArray(info?.reviews) && info.reviews.length > 0 && (
+							{reviews.length > 0 && (
 								<section className="rounded-2xl border border-slate-200/90 bg-white/95 p-5 shadow-2xs">
 									<h2 className="title text-base font-bold tracking-wide uppercase">
 										Reviews
 									</h2>
 
 									<div className="mt-4 space-y-2.5 text-sm">
-										{info.reviews.map((rev, idx) => (
+										{reviews.map((rev, idx) => (
 											<div
 												key={`${rev.source || "review"}-${idx}`}
 												className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5"
