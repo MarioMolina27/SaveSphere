@@ -7,6 +7,7 @@ import { Bundles } from "./components/Bundles/Bundles";
 import { useEffect, useState } from "react";
 import { useGame } from "./hooks/useGame";
 import { CurrencyCode, getSavedCurrency, saveCurrency } from "./utils/currency";
+import { getRecentGames, RecentGameItem, saveRecentGame } from "./utils/recentGames";
 
 function LoadingSkeleton() {
 	return (
@@ -30,6 +31,7 @@ function LoadingSkeleton() {
 function App() {
 	const [query, setQuery] = useState("018d937f-2ee8-7008-bda8-5bc6436d8ae3");
 	const [currency, setCurrency] = useState<CurrencyCode>(() => getSavedCurrency());
+	const [recentGames, setRecentGames] = useState<RecentGameItem[]>(() => getRecentGames());
 
 	useEffect(() => {
 		saveCurrency(currency);
@@ -40,8 +42,23 @@ function App() {
 		currency
 	);
 
-	const handleSearch = async (newQuery: string) => {
-		setQuery(newQuery);
+	// Guardar automáticamente el juego cargado cuando llega la información de ITAD
+	useEffect(() => {
+		const info = gameInfoData?.gameInfo;
+		if (info?.id && info?.title) {
+			const updated = saveRecentGame({
+				id: info.id,
+				title: info.title,
+				imageUrl: info.assets?.boxart || info.assets?.banner300,
+			});
+			setRecentGames(updated);
+		}
+	}, [gameInfoData]);
+
+	const handleSelectGame = (game: RecentGameItem) => {
+		setQuery(game.id);
+		const updated = saveRecentGame(game);
+		setRecentGames(updated);
 	};
 
 	const handleCurrencyChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
@@ -50,44 +67,84 @@ function App() {
 	};
 
 	return (
-		<div className="content w-full max-w-6xl mx-auto px-6">
-			<div className="flex items-center justify-end gap-2 mt-4">
-				<label htmlFor="currency-select" className="text-sm font-medium">
-					Currency:
-				</label>
-				<select
-					id="currency-select"
-					value={currency}
-					onChange={handleCurrencyChange}
-					className="border rounded-md px-2.5 py-1.5 text-sm bg-white"
-				>
-					<option value="EUR">EUR (€)</option>
-					<option value="USD">USD ($)</option>
-				</select>
+		<div className="relative min-h-screen overflow-x-clip bg-[#f4f5fb] text-slate-900 pb-16">
+			<div
+				aria-hidden="true"
+				className="pointer-events-none fixed inset-0 z-0"
+				style={{
+					backgroundImage: `
+						radial-gradient(circle at 12% 10%, rgba(99, 102, 241, 0.11), transparent 42%),
+						radial-gradient(circle at 88% 18%, rgba(148, 163, 184, 0.16), transparent 45%),
+						radial-gradient(rgba(100, 116, 139, 0.16) 1px, transparent 1px)
+					`,
+					backgroundSize: "100% 100%, 100% 100%, 24px 24px",
+				}}
+			/>
+
+			<div className="content relative z-10 w-full max-w-6xl mx-auto px-6">
+				<div className="flex items-center justify-end gap-2 pt-4">
+					<label htmlFor="currency-select" className="text-sm font-medium">
+						Currency:
+					</label>
+					<select
+						id="currency-select"
+						value={currency}
+						onChange={handleCurrencyChange}
+						className="border rounded-md px-2.5 py-1.5 text-sm bg-white"
+					>
+						<option value="EUR">EUR (€)</option>
+						<option value="USD">USD ($)</option>
+					</select>
+				</div>
+
+				<SearchBar onSelectGame={handleSelectGame} />
+
+				{recentGames.length > 0 && (
+					<div className="mt-3 flex flex-wrap items-center gap-2">
+						<span className="text-xs font-medium text-slate-500 mr-1">
+							Recent:
+						</span>
+						{recentGames.map((item) => {
+							const isCurrent = item.id === query;
+							return (
+								<button
+									key={item.id}
+									type="button"
+									onClick={() => handleSelectGame(item)}
+									className={`text-xs font-medium px-3 py-1 rounded-full border transition-colors cursor-pointer ${
+										isCurrent
+											? "bg-indigo-50 border-indigo-300 text-indigo-700"
+											: "bg-white/90 border-slate-200 text-slate-700 hover:bg-slate-100"
+									}`}
+								>
+									{item.title}
+								</button>
+							);
+						})}
+					</div>
+				)}
+
+				{isLoading && <LoadingSkeleton />}
+
+				{isError && (
+					<p className="text-center text-red-600 my-12">
+						Could not load game data. Please try another title.
+					</p>
+				)}
+
+				{!isLoading && !isError && currentData && lowestData && bundlesData && gameInfoData && (
+					<>
+						<GameStadistics
+							currentData={currentData}
+							lowestData={lowestData.lowest}
+							gameInfoData={gameInfoData.gameInfo}
+							currency={currency}
+						/>
+						<PriceChart currentData={currentData} currency={currency} />
+						<Bundles bundles={bundlesData} />
+					</>
+				)}
 			</div>
-
-			<SearchBar onSearch={handleSearch} />
-
-			{isLoading && <LoadingSkeleton />}
-
-			{isError && (
-				<p className="text-center text-red-600 my-12">
-					Could not load game data. Please try another title.
-				</p>
-			)}
-
-			{!isLoading && !isError && currentData && lowestData && bundlesData && gameInfoData && (
-				<>
-					<GameStadistics
-						currentData={currentData}
-						lowestData={lowestData.lowest}
-						gameInfoData={gameInfoData.gameInfo}
-						currency={currency}
-					/>
-					<PriceChart currentData={currentData} currency={currency} />
-					<Bundles bundles={bundlesData} />
-				</>
-			)}
 		</div>
 	);
 }

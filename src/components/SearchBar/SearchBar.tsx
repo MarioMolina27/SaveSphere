@@ -1,107 +1,167 @@
-import { TextInput, Flex, Button, Card, Text } from '@tremor/react';
-import { SearchIcon } from "@heroicons/react/solid";
-import { useState } from 'react';
-import { useGameSearch } from '../../hooks/useGameSearch';
-import { useDebounce } from '../../hooks/useDebounce';
-import { fetchGameSearch } from '../../services/search';
-import { GameSearchResponse } from '../../new_types';
+import { useEffect, useState } from "react";
+import { useDebounce } from "../../hooks/useDebounce";
+import { RecentGameItem } from "../../utils/recentGames";
 
-interface Props {
-    onSearch: (gameId: string) => void;
+interface SearchSuggestion {
+	id: string;
+	title: string;
+	assets?: {
+		boxart?: string;
+		banner300?: string;
+	};
 }
 
-export function SearchBar({ onSearch }: Props) {
-    const [showResults, setShowResults] = useState<boolean>(false);
-    const [searchQuery, setSearchQuery] = useState<string>('');
-    const [selectedId, setSelectedId] = useState<string | null>(null);
-    const debouncedSearchQuery = useDebounce(searchQuery, 350);
+interface SearchBarProps {
+	onSelectGame: (game: RecentGameItem) => void;
+}
 
-    // No lanzamos búsqueda de autocompletado si ya hay un juego seleccionado para ese texto
-    const queryToSearch = selectedId ? '' : debouncedSearchQuery;
-    const { dataSearch, isErrorSearch, isLoadingSearch } = useGameSearch(queryToSearch);
+const ITAD_BASE_URL = "/api/itad";
+const apiKey = import.meta.env.VITE_ITAD_API_KEY;
 
-    async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        setShowResults(false);
+export function SearchBar({ onSelectGame }: SearchBarProps) {
+	const [inputValue, setInputValue] = useState("");
+	const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
+	const [isSearching, setIsSearching] = useState(false);
+	const [searchError, setSearchError] = useState(false);
+	const [isOpen, setIsOpen] = useState(false);
 
-        if (selectedId) {
-            onSearch(selectedId);
-            return;
-        }
+	const debouncedQuery = useDebounce(inputValue.trim(), 300);
 
-        const trimmed = searchQuery.trim();
-        if (!trimmed) return;
+	useEffect(() => {
+		if (debouncedQuery.length < 2) {
+			setSuggestions([]);
+			setIsSearching(false);
+			setSearchError(false);
+			return;
+		}
 
-        // Si ya tenemos resultados en caché del debounce, usamos el primero
-        if (dataSearch && dataSearch.length > 0) {
-            const firstMatch = dataSearch[0];
-            setSearchQuery(firstMatch.title);
-            setSelectedId(firstMatch.id);
-            onSearch(firstMatch.id);
-            return;
-        }
+		const controller = new AbortController();
 
-        // Si pulsó Search muy rápido antes del debounce, resolvemos el ID primero
-        try {
-            const results = await fetchGameSearch(trimmed);
-            if (results && results.length > 0) {
-                const firstMatch = results[0];
-                setSearchQuery(firstMatch.title);
-                setSelectedId(firstMatch.id);
-                onSearch(firstMatch.id);
-            }
-        } catch (error) {
-            console.error('No se pudo resolver el juego:', error);
-        }
-    }
+		const fetchSuggestions = async () => {
+			setIsSearching(true);
+			setSearchError(false);
+			try {
+				const url = `${ITAD_BASE_URL}/games/search/v1?key=${apiKey}&title=${encodeURIComponent(
+					debouncedQuery
+				)}&results=6`;
+				const response = await fetch(url, { signal: controller.signal });
+				if (!response.ok) throw new Error("Error searching games");
+				const data = await response.json();
+				setSuggestions(Array.isArray(data) ? data : []);
+				setIsOpen(true);
+			} catch (error) {
+				if ((error as Error).name !== "AbortError") {
+					setSearchError(true);
+					setSuggestions([]);
+				}
+			} finally {
+				setIsSearching(false);
+			}
+		};
 
-    function handleInputChange(event: React.ChangeEvent<HTMLInputElement>) {
-        const newQuery = event.target.value;
-        setSelectedId(null);
-        setShowResults(newQuery.trim().length > 0);
-        setSearchQuery(newQuery);
-    }
+		fetchSuggestions();
+		return () => controller.abort();
+	}, [debouncedQuery]);
 
-    function handleSelectItem(item: GameSearchResponse) {
-        setSearchQuery(item.title);
-        setSelectedId(item.id);
-        setShowResults(false);
-        onSearch(item.id);
-    }
+	const handleSelect = (item: SearchSuggestion) => {
+		onSelectGame({
+			id: item.id,
+			title: item.title,
+			imageUrl: item.assets?.boxart || item.assets?.banner300,
+		});
+		setInputValue(item.title);
+		setSuggestions([]);
+		setIsOpen(false);
+	};
 
-    return (
-        <nav className='mt-5 mb-12'>
-            <form onSubmit={handleSearch}>
-                <Flex>
-                    <TextInput
-                        name="query"
-                        icon={SearchIcon}
-                        placeholder="Search..."
-                        onChange={handleInputChange}
-                        value={searchQuery}
-                    />
-                    <Button type="submit" className='ml-2' color='slate'>
-                        Search
-                    </Button>
-                </Flex>
-            </form>
+	const handleSubmit = (e: React.FormEvent) => {
+		e.preventDefault();
+		if (suggestions.length > 0) {
+			handleSelect(suggestions[0]);
+		}
+	};
 
-            {showResults && !isLoadingSearch && !isErrorSearch && dataSearch && dataSearch.length > 0 && (
-                <div className="results-box absolute z-10 mt-2 content">
-                    <Card className="mx-auto mb-7">
-                        {dataSearch.map((item) => (
-                            <div
-                                key={item.id}
-                                onClick={() => handleSelectItem(item)}
-                            >
-                                <Text className='text-result p-2 cursor-pointer'>
-                                    {item.title}
-                                </Text>
-                            </div>
-                        ))}
-                    </Card>
-                </div>
-            )}
-        </nav>
-    );
+	const showDropdown =
+		isOpen &&
+		(inputValue.trim().length > 0 && inputValue.trim().length < 2 ||
+			debouncedQuery.length >= 2);
+
+	return (
+		<div className="relative mt-6">
+			<form onSubmit={handleSubmit} className="flex gap-2">
+				<input
+					type="text"
+					value={inputValue}
+					onFocus={() => setIsOpen(true)}
+					onChange={(e) => {
+						setInputValue(e.target.value);
+						setIsOpen(true);
+					}}
+					placeholder="Search game title..."
+					aria-label="Search game title"
+					className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+				/>
+				<button
+					type="submit"
+					className="rounded-lg bg-slate-700 hover:bg-slate-800 px-5 py-2.5 text-sm font-medium text-white transition-colors cursor-pointer"
+				>
+					Search
+				</button>
+			</form>
+
+			{showDropdown && (
+				<div className="absolute left-0 right-0 z-30 mt-1.5 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden">
+					{inputValue.trim().length > 0 && inputValue.trim().length < 2 && (
+						<p className="px-4 py-3 text-xs text-slate-500">
+							Type at least 2 characters to search.
+						</p>
+					)}
+
+					{debouncedQuery.length >= 2 && isSearching && (
+						<p className="px-4 py-3 text-xs text-slate-500">
+							Searching games...
+						</p>
+					)}
+
+					{debouncedQuery.length >= 2 && !isSearching && searchError && (
+						<p className="px-4 py-3 text-xs text-red-600">
+							Could not load suggestions right now.
+						</p>
+					)}
+
+					{debouncedQuery.length >= 2 &&
+						!isSearching &&
+						!searchError &&
+						suggestions.length === 0 && (
+							<p className="px-4 py-3 text-xs text-slate-500">
+								No games found for &ldquo;{debouncedQuery}&rdquo;.
+							</p>
+						)}
+
+					{!isSearching && suggestions.length > 0 && (
+						<ul className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+							{suggestions.map((item) => (
+								<li key={item.id}>
+									<button
+										type="button"
+										onClick={() => handleSelect(item)}
+										className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-sm text-slate-800 hover:bg-indigo-50/60 transition-colors cursor-pointer"
+									>
+										{(item.assets?.boxart || item.assets?.banner300) && (
+											<img
+												src={item.assets?.boxart || item.assets?.banner300}
+												alt=""
+												className="h-8 w-8 rounded object-cover shrink-0 bg-slate-100"
+											/>
+										)}
+										<span className="truncate font-medium">{item.title}</span>
+									</button>
+								</li>
+							))}
+						</ul>
+					)}
+				</div>
+			)}
+		</div>
+	);
 }

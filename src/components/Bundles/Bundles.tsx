@@ -23,7 +23,7 @@ export function Bundles({ bundles }: Props) {
             ) : (
                 <Card className="mx-auto mb-7" decoration="top" decorationColor="slate">
                     
-                    <Metric>No bundles aviliable at the moment.</Metric>
+                    <Metric>No bundles available at the moment.</Metric>
                     
                 </Card>
             )}
