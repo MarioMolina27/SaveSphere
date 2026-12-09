@@ -8,6 +8,7 @@ import type {
     PriceGameEntry,
 } from "../../types";
 import { CurrencyCode, formatMoney } from "../../utils/currency";
+import { extractDealExtraInfo } from "../../utils/dealExtras";
 
 interface Props {
     currentData: CurrentData;
@@ -77,7 +78,6 @@ export function GameStadistics({
     );
     const bestDeal = deals[0];
 
-    // Dentro de GameStadistics (a partir de `deals` y `bestDeal`):
     const drmList = Array.from(
         new Set(
             (bestDeal?.drm ?? [])
@@ -96,15 +96,8 @@ export function GameStadistics({
     );
     const platformsLabel = platformsList.length > 0 ? platformsList.join(", ") : null;
 
-    const dealAny = bestDeal as Record<string, unknown> | undefined;
-    const voucherObj =
-        dealAny?.voucher && typeof dealAny.voucher === "object"
-            ? (dealAny.voucher as { code?: string; discount?: number })
-            : undefined;
-    const voucherCode =
-        typeof voucherObj?.code === "string" && voucherObj.code.trim().length > 0
-            ? voucherObj.code.trim()
-            : null;
+    const { voucherCode, voucherDiscountLabel, restrictions } =
+        extractDealExtraInfo(bestDeal);
 
     const storeCount = deals.length;
 
@@ -117,15 +110,7 @@ export function GameStadistics({
     const regularPrice = formatMoney(regularAmount, effectiveCurrency);
     const discountPercentage = bestDeal?.cut ?? 0;
 
-    const drmText = bestDeal?.drm
-        ?.map((d) => d.name)
-        .filter(Boolean)
-        .join(", ");
-    const platformsText = bestDeal?.platforms
-        ?.map((p) => p.name)
-        .filter(Boolean)
-        .join(", ");
-    const dealMeta = [drmText, platformsText].filter(Boolean).join(" · ");
+    const dealMeta = [drmLabel, platformsLabel].filter(Boolean).join(" · ");
     const expiryLabel = formatExpiryDate(bestDeal?.expiry);
 
     const dealHistoryLow = bestDeal?.historyLow;
@@ -172,7 +157,7 @@ export function GameStadistics({
         .filter(Boolean)
         .join(" · ");
 
-   return (
+    return (
         <>
             <Title className="text-5xl font-bold mt-5 mb-9 title">GAME STATISTICS</Title>
             <Grid numCols={1} numColsMd={2} className="gap-8 items-start">
@@ -255,6 +240,30 @@ export function GameStadistics({
                             <Text className="text-xs font-medium text-slate-600 mt-1">
                                 {lowComparisonText}
                             </Text>
+                        )}
+
+                        {(voucherCode || restrictions.length > 0) && (
+                            <div className="mt-2.5 rounded-lg border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-xs text-amber-950 space-y-1">
+                                {voucherCode && (
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="font-semibold">Promo code:</span>
+                                        <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-900 border border-amber-200">
+                                            {voucherCode}
+                                        </code>
+                                        {voucherDiscountLabel && (
+                                            <span className="text-[11px] font-medium text-amber-800">
+                                                ({voucherDiscountLabel} extra)
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
+                                {restrictions.length > 0 && (
+                                    <p className="text-[11px] text-amber-900/90">
+                                        <span className="font-semibold">Restrictions:</span>{" "}
+                                        {restrictions.join(" · ")}
+                                    </p>
+                                )}
+                            </div>
                         )}
 
                         <div className="flex items-center justify-between mt-3 mb-2 gap-2">

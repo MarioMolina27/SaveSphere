@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { BarList, Bold, Card, Text, Title } from "@tremor/react";
 import type { CurrentData, DealItem, PriceGameEntry } from "../../types";
 import { CurrencyCode, formatMoney } from "../../utils/currency";
+import { extractDealExtraInfo } from "../../utils/dealExtras";
 
 interface Props {
     currentData: CurrentData;
@@ -134,6 +135,10 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
         const priceAmount = deal.price.amount;
         const drm = deal.drm?.map((d) => d.name).filter(Boolean).join(", ");
         const platforms = deal.platforms?.map((p) => p.name).filter(Boolean).join(", ");
+        const extra = extractDealExtraInfo(deal);
+        const voucherTag = extra.voucherCode ? `Code: ${extra.voucherCode}` : null;
+        const restrictionTag =
+            extra.restrictions.length > 0 ? extra.restrictions[0] : null;
         const cutTag = deal.cut && deal.cut > 0 ? `-${deal.cut}%` : null;
         const expiry = formatShortExpiry(deal.expiry);
         const expiryTag = expiry ? `Ends ${expiry}` : null;
@@ -152,6 +157,8 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
             isLowestInView ? "Best" : null,
             drm,
             platforms,
+            voucherTag,
+            restrictionTag,
             expiryTag,
             lowTag,
         ].filter(Boolean);
