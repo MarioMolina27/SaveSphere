@@ -1,11 +1,18 @@
 import { GameCurrent, GameLowest, GameBundle, GameInfo, LowestData } from '../types';
 import { BundleResponse } from '../new_types';
+import { CurrencyCode, getCountryForCurrency } from '../utils/currency';
 
 const apiKey = import.meta.env.VITE_ITAD_API_KEY;
 const ITAD_BASE_URL = '/api/itad';
 
-export const fetchPrices = async (gameIds: string[]) => {
-  const url = `${ITAD_BASE_URL}/games/prices/v2?key=${apiKey}`;
+export const fetchPrices = async (
+  gameIds: string[],
+  currency: CurrencyCode = 'EUR'
+) => {
+  if (!gameIds.length) return [];
+
+  const country = getCountryForCurrency(currency);
+  const url = `${ITAD_BASE_URL}/games/prices/v2?key=${apiKey}&country=${country}&nondeals=true`;
 
   try {
     const response = await fetch(url, {

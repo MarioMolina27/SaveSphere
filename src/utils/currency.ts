@@ -9,7 +9,7 @@ export function getSavedCurrency(): CurrencyCode {
             return saved;
         }
     } catch {
-        // Ignorar errores de acceso a localStorage (modo privado, etc.)
+        // Ignorar errores de acceso a localStorage
     }
     return "EUR";
 }

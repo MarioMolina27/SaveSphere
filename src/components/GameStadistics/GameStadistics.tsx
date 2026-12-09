@@ -10,6 +10,18 @@ interface Props {
     currency?: CurrencyCode;
 }
 
+function formatExpiryDate(expiry?: string | null): string | null {
+    if (!expiry) return null;
+    const date = new Date(expiry);
+    if (Number.isNaN(date.getTime())) return null;
+
+    return new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+    }).format(date);
+}
+
 export function GameStadistics({
     currentData,
     lowestData,
@@ -22,10 +34,28 @@ export function GameStadistics({
     );
     const bestDeal = deals[0];
 
+    const effectiveCurrency = (bestDeal?.price?.currency as CurrencyCode) || currency;
     const currentShop = bestDeal?.shop?.name ?? "none";
-    const currentPrice = formatMoney(bestDeal?.price?.amount, currency);
-    const regularPrice = formatMoney(bestDeal?.regular?.amount, currency);
+    const currentPrice = formatMoney(bestDeal?.price?.amount, effectiveCurrency);
+    const regularPrice = formatMoney(bestDeal?.regular?.amount, effectiveCurrency);
     const discountPercentage = bestDeal?.cut ?? 0;
+
+    const drmText = bestDeal?.drm?.map((d: any) => d.name).filter(Boolean).join(", ");
+    const platformsText = bestDeal?.platforms?.map((p: any) => p.name).filter(Boolean).join(", ");
+    const dealMeta = [drmText, platformsText].filter(Boolean).join(" · ");
+    const expiryLabel = formatExpiryDate(bestDeal?.expiry);
+
+    const dealHistoryLow = bestDeal?.historyLow;
+    const lowestAmount = lowestData?.priceNew ?? dealHistoryLow?.amount;
+    const lowestShop = lowestData?.shop ?? currentShop;
+    const lowestCut =
+        lowestData?.cut ??
+        (typeof lowestAmount === "number" &&
+        typeof bestDeal?.regular?.amount === "number" &&
+        bestDeal.regular.amount > 0
+            ? Math.round(((bestDeal.regular.amount - lowestAmount) / bestDeal.regular.amount) * 100)
+            : 0);
+    const lowestDateLabel = formatExpiryDate(dealHistoryLow?.timestamp);
 
     const imageUrl =
         (gameInfoData as any)?.assets?.banner600 ??
@@ -48,10 +78,14 @@ export function GameStadistics({
 
                 <Col className="flex flex-col gap-6">
                     <Card className="w-full p-6 rounded-xl shadow-sm">
-                        <div className="flex items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center justify-between gap-2 mb-1">
                             <Text className="font-medium">Current best price</Text>
                             <Text className="font-semibold">{currentShop}</Text>
                         </div>
+
+                        {dealMeta && (
+                            <Text className="text-xs mb-2">{dealMeta}</Text>
+                        )}
 
                         <div className="flex items-baseline gap-3 my-1">
                             <Metric>{currentPrice}</Metric>
@@ -60,16 +94,17 @@ export function GameStadistics({
                             )}
                         </div>
 
-                        <div className="flex items-center justify-between mt-3 mb-2">
+                        <div className="flex items-center justify-between mt-3 mb-2 gap-2">
                             <Text className="text-xs">
                                 {discountPercentage > 0 ? `${discountPercentage}% off` : "Regular price"}
+                                {expiryLabel ? ` · Ends ${expiryLabel}` : ""}
                             </Text>
                             {bestDeal?.url && (
                                 <a
                                     href={bestDeal.url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="text-xs font-semibold hover:underline"
+                                    className="text-xs font-semibold hover:underline shrink-0"
                                 >
                                     Go to store →
                                 </a>
@@ -82,18 +117,19 @@ export function GameStadistics({
                     <Card className="w-full p-6 rounded-xl shadow-sm">
                         <div className="flex items-center justify-between gap-2 mb-2">
                             <Text className="font-medium">Lowest price</Text>
-                            <Text className="font-semibold">{lowestData?.shop ?? "none"}</Text>
+                            <Text className="font-semibold">{lowestShop}</Text>
                         </div>
 
-                        <Metric className="my-1">{formatMoney(lowestData?.priceNew, currency)}</Metric>
+                        <Metric className="my-1">{formatMoney(lowestAmount, effectiveCurrency)}</Metric>
 
                         <Text className="mt-3 mb-2 text-xs">
-                            {lowestData?.cut
-                                ? `${lowestData.cut}% historical discount`
+                            {lowestCut > 0
+                                ? `${lowestCut}% historical discount`
                                 : "No discount recorded"}
+                            {lowestDateLabel ? ` · Recorded ${lowestDateLabel}` : ""}
                         </Text>
 
-                        <ProgressBar value={lowestData?.cut ?? 0} color="slate" className="mt-2" />
+                        <ProgressBar value={lowestCut} color="slate" className="mt-2" />
                     </Card>
                 </Col>
             </Grid>

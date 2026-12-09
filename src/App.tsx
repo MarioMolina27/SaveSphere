@@ -16,7 +16,10 @@ function App() {
 		saveCurrency(currency);
 	}, [currency]);
 
-	const { isLoading, isError, currentData, lowestData, bundlesData, gameInfoData } = useGame(query);
+	const { isLoading, isError, currentData, lowestData, bundlesData, gameInfoData } = useGame(
+		query,
+		currency
+	);
 
 	const handleSearch = async (newQuery: string) => {
 		setQuery(newQuery);
