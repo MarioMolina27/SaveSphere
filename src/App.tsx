@@ -8,6 +8,25 @@ import { useEffect, useState } from "react";
 import { useGame } from "./hooks/useGame";
 import { CurrencyCode, getSavedCurrency, saveCurrency } from "./utils/currency";
 
+function LoadingSkeleton() {
+	return (
+		<div className="mt-8 space-y-12 animate-pulse" aria-label="Loading game prices">
+			<div className="h-12 w-72 rounded-lg bg-slate-200" />
+			<div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+				<div className="space-y-4">
+					<div className="h-64 w-full rounded-xl bg-slate-200" />
+					<div className="h-7 w-48 rounded-md bg-slate-200" />
+				</div>
+				<div className="space-y-6">
+					<div className="h-40 w-full rounded-xl bg-slate-200" />
+					<div className="h-40 w-full rounded-xl bg-slate-200" />
+				</div>
+			</div>
+			<div className="h-72 w-full rounded-xl bg-slate-200" />
+		</div>
+	);
+}
+
 function App() {
 	const [query, setQuery] = useState("018d937f-2ee8-7008-bda8-5bc6436d8ae3");
 	const [currency, setCurrency] = useState<CurrencyCode>(() => getSavedCurrency());
@@ -49,9 +68,7 @@ function App() {
 
 			<SearchBar onSearch={handleSearch} />
 
-			{isLoading && (
-				<p className="text-center text-slate-500 my-12">Loading game prices...</p>
-			)}
+			{isLoading && <LoadingSkeleton />}
 
 			{isError && (
 				<p className="text-center text-red-600 my-12">

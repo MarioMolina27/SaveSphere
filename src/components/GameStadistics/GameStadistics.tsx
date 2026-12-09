@@ -22,6 +22,40 @@ function formatExpiryDate(expiry?: string | null): string | null {
     }).format(date);
 }
 
+function normalizeNames(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    return value
+        .map((item) => {
+            if (typeof item === "string") return item.trim();
+            if (item && typeof item === "object" && "name" in item) {
+                const name = (item as { name?: unknown }).name;
+                return typeof name === "string" ? name.trim() : "";
+            }
+            return "";
+        })
+        .filter(Boolean);
+}
+
+function formatReleaseDate(value: unknown): string | null {
+    if (!value) return null;
+    if (typeof value === "number") return String(value);
+    if (typeof value === "string") {
+        const trimmed = value.trim();
+        if (!trimmed) return null;
+        if (/^\d{4}$/.test(trimmed)) return trimmed;
+        const parsed = new Date(trimmed);
+        if (!Number.isNaN(parsed.getTime())) {
+            return new Intl.DateTimeFormat("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+            }).format(parsed);
+        }
+        return trimmed;
+    }
+    return null;
+}
+
 export function GameStadistics({
     currentData,
     lowestData,
@@ -57,10 +91,24 @@ export function GameStadistics({
             : 0);
     const lowestDateLabel = formatExpiryDate(dealHistoryLow?.timestamp);
 
+    const infoAny = gameInfoData as any;
     const imageUrl =
-        (gameInfoData as any)?.assets?.banner600 ??
-        (gameInfoData as any)?.assets?.boxart ??
+        infoAny?.assets?.banner600 ??
+        infoAny?.assets?.boxart ??
         "/placeholder_img.webp";
+
+    const developers = normalizeNames(infoAny?.developers);
+    const publishers = normalizeNames(infoAny?.publishers);
+    const releaseLabel = formatReleaseDate(infoAny?.releaseDate);
+    const tags = normalizeNames(infoAny?.tags).slice(0, 4);
+
+    const studioMeta = [
+        developers.length > 0 ? `Dev: ${developers.join(", ")}` : null,
+        publishers.length > 0 ? `Pub: ${publishers.join(", ")}` : null,
+        releaseLabel ? `Released: ${releaseLabel}` : null,
+    ]
+        .filter(Boolean)
+        .join(" · ");
 
     return (
         <>
@@ -73,6 +121,21 @@ export function GameStadistics({
                     <div className="pt-1">
                         <Text className="uppercase tracking-wide text-xs">Name</Text>
                         <Metric className="game-name mt-1 leading-tight">{gameInfoData.title}</Metric>
+                        {studioMeta && (
+                            <Text className="text-xs mt-1.5 text-slate-600">{studioMeta}</Text>
+                        )}
+                        {tags.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-2.5">
+                                {tags.map((tag) => (
+                                    <span
+                                        key={tag}
+                                        className="text-xs px-2 py-0.5 rounded-md bg-slate-100 text-slate-700"
+                                    >
+                                        {tag}
+                                    </span>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </Col>
 

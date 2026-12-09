@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { BarList, Bold, Card, Flex, Text, Title } from "@tremor/react";
+import { BarList, Bold, Card, Text, Title } from "@tremor/react";
 import { CurrentData } from "../../types";
 import { CurrencyCode, formatMoney } from "../../utils/currency";
 
@@ -24,6 +24,8 @@ interface PriceGameEntry {
     deals?: DealItem[];
 }
 
+type SortMode = "price" | "discount";
+
 function formatShortExpiry(expiry?: string | null): string | null {
     if (!expiry) return null;
     const date = new Date(expiry);
@@ -37,6 +39,8 @@ function formatShortExpiry(expiry?: string | null): string | null {
 
 export function PriceChart({ currentData, currency = "EUR" }: Props) {
     const [selectedPlatform, setSelectedPlatform] = useState<string>("ALL");
+    const [selectedDrm, setSelectedDrm] = useState<string>("ALL");
+    const [sortBy, setSortBy] = useState<SortMode>("price");
 
     const rawGames: PriceGameEntry[] = Array.isArray(currentData?.game)
         ? currentData.game
@@ -44,10 +48,15 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
 
     const firstGameDeals = rawGames[0]?.deals ?? [];
 
+    const baseValidDeals = useMemo(() => {
+        return firstGameDeals.filter(
+            (deal) => deal?.shop?.name && typeof deal?.price?.amount === "number"
+        );
+    }, [firstGameDeals]);
+
     const availablePlatforms = useMemo(() => {
         const set = new Set<string>();
-        for (const deal of firstGameDeals) {
-            if (!deal?.shop?.name || typeof deal?.price?.amount !== "number") continue;
+        for (const deal of baseValidDeals) {
             for (const platform of deal.platforms ?? []) {
                 if (platform?.name) {
                     set.add(platform.name);
@@ -55,38 +64,99 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
             }
         }
         return Array.from(set).sort((a, b) => a.localeCompare(b));
-    }, [firstGameDeals]);
+    }, [baseValidDeals]);
+
+    const availableDrms = useMemo(() => {
+        const set = new Set<string>();
+        for (const deal of baseValidDeals) {
+            for (const item of deal.drm ?? []) {
+                if (item?.name) {
+                    set.add(item.name);
+                }
+            }
+        }
+        return Array.from(set).sort((a, b) => a.localeCompare(b));
+    }, [baseValidDeals]);
 
     const activePlatform =
         selectedPlatform !== "ALL" && !availablePlatforms.includes(selectedPlatform)
             ? "ALL"
             : selectedPlatform;
 
-    const validDeals = useMemo(() => {
-        return firstGameDeals
-            .filter((deal) => deal?.shop?.name && typeof deal?.price?.amount === "number")
-            .filter((deal) => {
-                if (activePlatform === "ALL") return true;
-                return (deal.platforms ?? []).some((p) => p?.name === activePlatform);
-            })
-            .sort((a, b) => a.price!.amount! - b.price!.amount!);
-    }, [firstGameDeals, activePlatform]);
+    const activeDrm =
+        selectedDrm !== "ALL" && !availableDrms.includes(selectedDrm)
+            ? "ALL"
+            : selectedDrm;
+
+    const hasActiveFilters = activePlatform !== "ALL" || activeDrm !== "ALL";
+
+    const handleResetFilters = () => {
+        setSelectedPlatform("ALL");
+        setSelectedDrm("ALL");
+    };
+
+    const filteredAndSortedDeals = useMemo(() => {
+        const filtered = baseValidDeals.filter((deal) => {
+            const matchesPlatform =
+                activePlatform === "ALL" ||
+                (deal.platforms ?? []).some((p) => p?.name === activePlatform);
+
+            const matchesDrm =
+                activeDrm === "ALL" ||
+                (deal.drm ?? []).some((d) => d?.name === activeDrm);
+
+            return matchesPlatform && matchesDrm;
+        });
+
+        return [...filtered].sort((a, b) => {
+            if (sortBy === "discount") {
+                const cutDiff = (b.cut ?? 0) - (a.cut ?? 0);
+                if (cutDiff !== 0) return cutDiff;
+            }
+            return a.price!.amount! - b.price!.amount!;
+        });
+    }, [baseValidDeals, activePlatform, activeDrm, sortBy]);
+
+    const lowestPriceInList = useMemo(() => {
+        if (!filteredAndSortedDeals.length) return null;
+        return Math.min(...filteredAndSortedDeals.map((d) => d.price!.amount!));
+    }, [filteredAndSortedDeals]);
 
     const effectiveCurrency =
-        (validDeals[0]?.price?.currency as CurrencyCode) || currency;
+        (filteredAndSortedDeals[0]?.price?.currency as CurrencyCode) || currency;
 
-    const gameData = validDeals.map((deal) => {
+    const gameData = filteredAndSortedDeals.map((deal) => {
+        const priceAmount = deal.price!.amount!;
         const drm = deal.drm?.map((d) => d.name).filter(Boolean).join(", ");
         const platforms = deal.platforms?.map((p) => p.name).filter(Boolean).join(", ");
         const cutTag = deal.cut && deal.cut > 0 ? `-${deal.cut}%` : null;
         const expiry = formatShortExpiry(deal.expiry);
         const expiryTag = expiry ? `Ends ${expiry}` : null;
-        const lowTag =
-            typeof deal.historyLow?.amount === "number"
-                ? `Low: ${formatMoney(deal.historyLow.amount, effectiveCurrency)}`
-                : null;
 
-        const details = [drm, platforms, cutTag, expiryTag, lowTag].filter(Boolean);
+        const hasHistoryLow = typeof deal.historyLow?.amount === "number";
+        const lowTag = hasHistoryLow
+            ? `Low: ${formatMoney(deal.historyLow!.amount!, effectiveCurrency)}`
+            : null;
+
+        const isLowestInView =
+            lowestPriceInList !== null && priceAmount === lowestPriceInList;
+        const matchesOrBeatsLow =
+            hasHistoryLow && priceAmount <= deal.historyLow!.amount!;
+
+        const badges = [
+            isLowestInView ? "Best" : null,
+            matchesOrBeatsLow ? "At/Below Low" : null,
+        ].filter(Boolean);
+
+        const details = [
+            ...badges,
+            drm,
+            platforms,
+            cutTag,
+            expiryTag,
+            lowTag,
+        ].filter(Boolean);
+
         const label =
             details.length > 0
                 ? `${deal.shop!.name!} · ${details.join(" · ")}`
@@ -94,7 +164,7 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
 
         return {
             name: label,
-            value: deal.price!.amount!,
+            value: priceAmount,
             href: deal.url,
             target: "_blank",
         };
@@ -112,40 +182,95 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
                         <Text className="text-xs mt-1">Click any store row to open the offer</Text>
                     </div>
 
-                    <div className="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 shadow-2xs">
-                        <label
-                            htmlFor="platform-filter"
-                            className="text-xs font-semibold uppercase tracking-wide text-slate-700"
-                        >
-                            Platform
-                        </label>
-                        <select
-                            id="platform-filter"
-                            value={activePlatform}
-                            onChange={(e) => setSelectedPlatform(e.target.value)}
-                            className="border border-slate-300 rounded-md px-3 py-1.5 text-sm font-medium bg-white text-slate-900 shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        >
-                            <option value="ALL">All platforms</option>
-                            {availablePlatforms.map((platform) => (
-                                <option key={platform} value={platform}>
-                                    {platform}
-                                </option>
-                            ))}
-                        </select>
+                    <div className="flex flex-wrap items-center gap-3 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 shadow-2xs">
+                        <div className="flex items-center gap-2">
+                            <label
+                                htmlFor="platform-filter"
+                                className="text-xs font-semibold uppercase tracking-wide text-slate-700"
+                            >
+                                Platform
+                            </label>
+                            <select
+                                id="platform-filter"
+                                value={activePlatform}
+                                onChange={(e) => setSelectedPlatform(e.target.value)}
+                                className="border border-slate-300 rounded-md px-2.5 py-1.5 text-sm font-medium bg-white text-slate-900 shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            >
+                                <option value="ALL">All platforms</option>
+                                {availablePlatforms.map((platform) => (
+                                    <option key={platform} value={platform}>
+                                        {platform}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                            <label
+                                htmlFor="drm-filter"
+                                className="text-xs font-semibold uppercase tracking-wide text-slate-700"
+                            >
+                                DRM
+                            </label>
+                            <select
+                                id="drm-filter"
+                                value={activeDrm}
+                                onChange={(e) => setSelectedDrm(e.target.value)}
+                                className="border border-slate-300 rounded-md px-2.5 py-1.5 text-sm font-medium bg-white text-slate-900 shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            >
+                                <option value="ALL">All DRM</option>
+                                {availableDrms.map((drmName) => (
+                                    <option key={drmName} value={drmName}>
+                                        {drmName}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {hasActiveFilters && (
+                            <button
+                                type="button"
+                                onClick={handleResetFilters}
+                                className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            >
+                                Reset
+                            </button>
+                        )}
+
                         <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">
                             {gameData.length}
                         </span>
                     </div>
                 </div>
 
-                <Flex className="pb-2 border-b">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b">
                     <Text>
                         <Bold>Shop, DRM & Details</Bold>
                     </Text>
-                    <Text>
-                        <Bold>Prices</Bold>
-                    </Text>
-                </Flex>
+
+                    <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-1.5">
+                            <label
+                                htmlFor="sort-select"
+                                className="text-xs font-medium text-slate-600"
+                            >
+                                Sort:
+                            </label>
+                            <select
+                                id="sort-select"
+                                value={sortBy}
+                                onChange={(e) => setSortBy(e.target.value as SortMode)}
+                                className="border border-slate-200 rounded-md px-2 py-1 text-xs font-medium bg-white text-slate-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            >
+                                <option value="price">Lowest price</option>
+                                <option value="discount">Biggest discount</option>
+                            </select>
+                        </div>
+                        <Text>
+                            <Bold>Prices</Bold>
+                        </Text>
+                    </div>
+                </div>
 
                 {gameData.length > 0 ? (
                     <BarList
@@ -155,11 +280,18 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
                         color="indigo"
                     />
                 ) : (
-                    <Text className="mt-4">
-                        {activePlatform === "ALL"
-                            ? "No store prices available."
-                            : `No offers available for ${activePlatform}.`}
-                    </Text>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                        <Text>No store prices match the selected filters.</Text>
+                        {hasActiveFilters && (
+                            <button
+                                type="button"
+                                onClick={handleResetFilters}
+                                className="text-xs font-semibold px-3 py-1.5 rounded-md bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                            >
+                                Reset filters
+                            </button>
+                        )}
+                    </div>
                 )}
             </Card>
         </>
