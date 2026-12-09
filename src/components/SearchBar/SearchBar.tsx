@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useDebounce } from "../../hooks/useDebounce";
-import type { SearchGameItem } from "../../types";
+import type { GameAssets, GameSearchItem } from "../../types";
 import type { CurrencyCode } from "../../utils/currency";
 import type { RecentGameItem } from "../../utils/recentGames";
 
@@ -11,6 +11,10 @@ interface SearchBarProps {
 	recentGames: RecentGameItem[];
 	currentGameId: string;
 }
+
+type SearchSuggestionItem = GameSearchItem & {
+	assets?: GameAssets;
+};
 
 const ITAD_BASE_URL = "/api/itad";
 const apiKey = import.meta.env.VITE_ITAD_API_KEY;
@@ -23,7 +27,7 @@ export function SearchBar({
 	currentGameId,
 }: SearchBarProps) {
 	const [inputValue, setInputValue] = useState("");
-	const [suggestions, setSuggestions] = useState<SearchGameItem[]>([]);
+	const [suggestions, setSuggestions] = useState<SearchSuggestionItem[]>([]);
 	const [isSearching, setIsSearching] = useState(false);
 	const [searchError, setSearchError] = useState(false);
 	const [isOpen, setIsOpen] = useState(false);
@@ -103,7 +107,7 @@ export function SearchBar({
 		inputRef.current?.focus();
 	};
 
-	const handleSelect = (item: SearchGameItem) => {
+	const handleSelect = (item: SearchSuggestionItem) => {
 		onSelectGame({
 			id: item.id,
 			title: item.title,

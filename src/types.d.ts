@@ -19,6 +19,12 @@ export interface GameSearchItem {
     mature?: boolean;
 }
 
+export interface GameSearchResponse {
+    results?: GameSearchItem[];
+    items?: GameSearchItem[];
+    data?: GameSearchItem[];
+}
+
 export interface DealItem {
     shop: NamedRef;
     price: MoneyValue;
@@ -65,7 +71,7 @@ export interface BundleTier {
 
 export interface BundleItem {
     id: number | string;
-    title: string;
+    title?: string;
     page?: NamedRef;
     url?: string;
     isMature?: boolean;

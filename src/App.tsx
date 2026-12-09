@@ -9,7 +9,7 @@ import { Footer } from "./components/Footer/Footer";
 import { useEffect, useMemo, useState } from "react";
 import { useGame } from "./hooks/useGame";
 import { fetchPriceHistory } from "./services/prices";
-import type { PriceHistoryData } from "./types";
+import type { BundleItem, BundlesData, PriceHistoryData } from "./types";
 import { CurrencyCode, getSavedCurrency, saveCurrency } from "./utils/currency";
 import { getRecentGames, RecentGameItem, saveRecentGame } from "./utils/recentGames";
 
@@ -180,6 +180,47 @@ function formatNumber(value: number | null | undefined) {
 	return new Intl.NumberFormat("es-ES").format(value);
 }
 
+function normalizeBundles(rawBundles: unknown): BundlesData | BundleItem[] | undefined {
+	if (!rawBundles) return undefined;
+
+	const sourceList = Array.isArray(rawBundles)
+		? rawBundles
+		: typeof rawBundles === "object" && "bundles" in rawBundles && Array.isArray((rawBundles as { bundles?: unknown }).bundles)
+			? (rawBundles as { bundles: unknown[] }).bundles
+			: null;
+
+	if (!sourceList) return rawBundles as BundlesData | BundleItem[];
+
+	const normalizedItems: BundleItem[] = sourceList.map((entry, idx) => {
+		if (entry && typeof entry === "object") {
+			const item = entry as Record<string, unknown>;
+			const id =
+				typeof item.id === "string" && item.id.trim()
+					? item.id
+					: typeof item.bundle === "string" && item.bundle.trim()
+						? item.bundle
+						: typeof item.title === "string" && item.title.trim()
+							? `${item.title}-${idx}`
+							: `bundle-${idx}`;
+
+			return {
+				...(item as unknown as BundleItem),
+				id,
+			};
+		}
+		return { id: `bundle-${idx}` };
+	});
+
+	if (Array.isArray(rawBundles)) {
+		return normalizedItems;
+	}
+
+	return {
+		...(rawBundles as Record<string, unknown>),
+		bundles: normalizedItems,
+	} as BundlesData;
+}
+
 function App() {
 	const [query, setQuery] = useState("");
 	const [currency, setCurrency] = useState<CurrencyCode>(() => getSavedCurrency());
@@ -243,6 +284,7 @@ function App() {
 	};
 
 	const info = (gameInfoData?.gameInfo || null) as GameInfoPayload | null;
+	const normalizedBundles = useMemo(() => normalizeBundles(bundlesData), [bundlesData]);
 
 	const externalLinks = useMemo(() => {
 		const links: Array<{ label: string; href: string }> = [];
@@ -319,7 +361,7 @@ function App() {
 						<div className="xl:col-span-8 space-y-10 min-w-0">
 							<GameStadistics
 								currentData={currentData}
-								lowestData={lowestData?.lowest}
+								lowestData={lowestData?.lowest ?? undefined}
 								gameInfoData={gameInfoData.gameInfo}
 								currency={currency}
 							/>
@@ -329,7 +371,7 @@ function App() {
 								currency={currency}
 								isLoading={isHistoryLoading}
 							/>
-							<Bundles bundles={bundlesData} currency={currency} />
+							<Bundles bundles={normalizedBundles} currency={currency} />
 						</div>
 
 						{/* Columna derecha: enlaces externos y datos de ITAD */}

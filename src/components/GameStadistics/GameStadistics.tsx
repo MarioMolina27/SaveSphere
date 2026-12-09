@@ -1,4 +1,4 @@
-import { Card, Metric, Text, ProgressBar, Grid, Col, Title } from "@tremor/react";
+import { Card, Metric, Text, Grid, Col, Title } from "@tremor/react";
 import { MainImage } from "../MainImage/MainImage";
 import type {
     CurrentData,
@@ -27,6 +27,16 @@ function formatExpiryDate(expiry?: string | Date | null): string | null {
         day: "numeric",
         year: "numeric",
     }).format(date);
+}
+
+function extractOptionalDate(value: unknown): string | null {
+    if (!value || typeof value !== "object") return null;
+    const record = value as Record<string, unknown>;
+    const candidate = record.timestamp ?? record.date ?? record.recordedAt;
+    if (typeof candidate === "string" || candidate instanceof Date) {
+        return formatExpiryDate(candidate);
+    }
+    return null;
 }
 
 function normalizeNames(value: unknown): string[] {
@@ -61,6 +71,19 @@ function formatReleaseDate(value: unknown): string | null {
         return trimmed;
     }
     return null;
+}
+
+function PercentageBar({ percentage }: { percentage: number }) {
+    const safeWidth = Math.min(100, Math.max(0, Number.isFinite(percentage) ? percentage : 0));
+
+    return (
+        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+            <div
+                className="h-full rounded-full bg-slate-700 transition-all duration-300"
+                style={{ width: `${safeWidth}%` }}
+            />
+        </div>
+    );
 }
 
 export function GameStadistics({
@@ -126,7 +149,8 @@ export function GameStadistics({
         regularAmount > 0
             ? Math.round(((regularAmount - lowestAmount) / regularAmount) * 100)
             : 0);
-    const lowestDateLabel = formatExpiryDate(dealHistoryLow?.timestamp);
+    const lowestDateLabel =
+        extractOptionalDate(lowestData) ?? extractOptionalDate(dealHistoryLow);
 
     let lowComparisonText: string | null = null;
     if (typeof currentAmount === "number" && typeof lowestAmount === "number") {
@@ -285,11 +309,7 @@ export function GameStadistics({
                             )}
                         </div>
 
-                        <ProgressBar
-                            value={discountPercentage}
-                            color="slate"
-                            className="mt-2"
-                        />
+                        <PercentageBar percentage={discountPercentage} />
                     </Card>
 
                     <Card className="w-full p-6 rounded-xl shadow-sm">
@@ -309,7 +329,7 @@ export function GameStadistics({
                             {lowestDateLabel ? ` · Recorded ${lowestDateLabel}` : ""}
                         </Text>
 
-                        <ProgressBar value={lowestCut} color="slate" className="mt-2" />
+                        <PercentageBar percentage={lowestCut} />
                     </Card>
                 </Col>
             </Grid>

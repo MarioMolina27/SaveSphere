@@ -84,6 +84,9 @@ export function PriceHistoryChart({
 		const byDate = new Map<string, { price: number; shop?: string }>();
 
 		for (const pt of points) {
+			if (typeof pt.price !== "number" || !Number.isFinite(pt.price)) {
+				continue;
+			}
 			const prev = byDate.get(pt.date);
 			if (prev === undefined || pt.price < prev.price) {
 				byDate.set(pt.date, {
@@ -100,21 +103,32 @@ export function PriceHistoryChart({
 		}));
 	}, [points]);
 
+	const validPrices = useMemo(
+		() =>
+			points
+				.map((p) => p.price)
+				.filter(
+					(price): price is number =>
+						typeof price === "number" && Number.isFinite(price)
+				),
+		[points]
+	);
+
 	const lowestPrice = useMemo(() => {
 		if (typeof historyData?.lowestPrice === "number") {
 			return historyData.lowestPrice;
 		}
-		if (!points.length) return null;
-		return Math.min(...points.map((p) => p.price));
-	}, [historyData, points]);
+		if (!validPrices.length) return null;
+		return Math.min(...validPrices);
+	}, [historyData, validPrices]);
 
 	const highestPrice = useMemo(() => {
 		if (typeof historyData?.highestPrice === "number") {
 			return historyData.highestPrice;
 		}
-		if (!points.length) return null;
-		return Math.max(...points.map((p) => p.price));
-	}, [historyData, points]);
+		if (!validPrices.length) return null;
+		return Math.max(...validPrices);
+	}, [historyData, validPrices]);
 
 	return (
 		<>
