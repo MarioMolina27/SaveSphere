@@ -1,15 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDebounce } from "../../hooks/useDebounce";
-import { RecentGameItem } from "../../utils/recentGames";
-
-interface SearchSuggestion {
-	id: string;
-	title: string;
-	assets?: {
-		boxart?: string;
-		banner300?: string;
-	};
-}
+import type { SearchGameItem } from "../../types";
+import type { RecentGameItem } from "../../utils/recentGames";
 
 interface SearchBarProps {
 	onSelectGame: (game: RecentGameItem) => void;
@@ -20,12 +12,41 @@ const apiKey = import.meta.env.VITE_ITAD_API_KEY;
 
 export function SearchBar({ onSelectGame }: SearchBarProps) {
 	const [inputValue, setInputValue] = useState("");
-	const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
+	const [suggestions, setSuggestions] = useState<SearchGameItem[]>([]);
 	const [isSearching, setIsSearching] = useState(false);
 	const [searchError, setSearchError] = useState(false);
 	const [isOpen, setIsOpen] = useState(false);
 
+	const containerRef = useRef<HTMLDivElement | null>(null);
+	const inputRef = useRef<HTMLInputElement | null>(null);
+
 	const debouncedQuery = useDebounce(inputValue.trim(), 300);
+
+	useEffect(() => {
+		const handleClickOutside = (event: MouseEvent) => {
+			if (
+				containerRef.current &&
+				!containerRef.current.contains(event.target as Node)
+			) {
+				setIsOpen(false);
+			}
+		};
+
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				setIsOpen(false);
+				inputRef.current?.blur();
+			}
+		};
+
+		document.addEventListener("mousedown", handleClickOutside);
+		document.addEventListener("keydown", handleKeyDown);
+
+		return () => {
+			document.removeEventListener("mousedown", handleClickOutside);
+			document.removeEventListener("keydown", handleKeyDown);
+		};
+	}, []);
 
 	useEffect(() => {
 		if (debouncedQuery.length < 2) {
@@ -63,7 +84,15 @@ export function SearchBar({ onSelectGame }: SearchBarProps) {
 		return () => controller.abort();
 	}, [debouncedQuery]);
 
-	const handleSelect = (item: SearchSuggestion) => {
+	const handleClear = () => {
+		setInputValue("");
+		setSuggestions([]);
+		setSearchError(false);
+		setIsOpen(false);
+		inputRef.current?.focus();
+	};
+
+	const handleSelect = (item: SearchGameItem) => {
 		onSelectGame({
 			id: item.id,
 			title: item.title,
@@ -83,24 +112,40 @@ export function SearchBar({ onSelectGame }: SearchBarProps) {
 
 	const showDropdown =
 		isOpen &&
-		(inputValue.trim().length > 0 && inputValue.trim().length < 2 ||
+		((inputValue.trim().length > 0 && inputValue.trim().length < 2) ||
 			debouncedQuery.length >= 2);
 
 	return (
-		<div className="relative mt-6">
+		<div ref={containerRef} className="relative mt-6">
 			<form onSubmit={handleSubmit} className="flex gap-2">
-				<input
-					type="text"
-					value={inputValue}
-					onFocus={() => setIsOpen(true)}
-					onChange={(e) => {
-						setInputValue(e.target.value);
-						setIsOpen(true);
-					}}
-					placeholder="Search game title..."
-					aria-label="Search game title"
-					className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-				/>
+				<div className="relative flex-1 flex items-center">
+					<input
+						ref={inputRef}
+						type="text"
+						value={inputValue}
+						onFocus={() => setIsOpen(true)}
+						onChange={(e) => {
+							setInputValue(e.target.value);
+							setIsOpen(true);
+						}}
+						placeholder="Search game title..."
+						aria-label="Search game title"
+						className="w-full rounded-lg border border-slate-300 bg-white pl-4 pr-9 py-2.5 text-sm text-slate-900 shadow-2xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+					/>
+
+					{inputValue.length > 0 && (
+						<button
+							type="button"
+							onClick={handleClear}
+							aria-label="Clear search"
+							title="Clear search"
+							className="absolute right-2.5 flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer transition-colors"
+						>
+							✕
+						</button>
+					)}
+				</div>
+
 				<button
 					type="submit"
 					className="rounded-lg bg-slate-700 hover:bg-slate-800 px-5 py-2.5 text-sm font-medium text-white transition-colors cursor-pointer"

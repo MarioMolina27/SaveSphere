@@ -82,20 +82,31 @@ function App() {
 			/>
 
 			<div className="content relative z-10 w-full max-w-6xl mx-auto px-6">
-				<div className="flex items-center justify-end gap-2 pt-4">
-					<label htmlFor="currency-select" className="text-sm font-medium">
-						Currency:
-					</label>
-					<select
-						id="currency-select"
-						value={currency}
-						onChange={handleCurrencyChange}
-						className="border rounded-md px-2.5 py-1.5 text-sm bg-white"
-					>
-						<option value="EUR">EUR (€)</option>
-						<option value="USD">USD ($)</option>
-					</select>
-				</div>
+				<header className="flex flex-wrap items-center justify-between gap-4 pt-6 pb-2 border-b border-slate-200/80">
+					<div>
+						<h1 className="text-xl font-bold tracking-tight text-slate-900">
+							SaveSphere
+						</h1>
+						<p className="text-xs text-slate-500">
+							Game deal aggregator, historical lows & bundles
+						</p>
+					</div>
+
+					<div className="flex items-center gap-2">
+						<label htmlFor="currency-select" className="text-sm font-medium text-slate-700">
+							Currency:
+						</label>
+						<select
+							id="currency-select"
+							value={currency}
+							onChange={handleCurrencyChange}
+							className="border border-slate-300 rounded-md px-2.5 py-1.5 text-sm font-medium bg-white text-slate-900 shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
+						>
+							<option value="EUR">EUR (€)</option>
+							<option value="USD">USD ($)</option>
+						</select>
+					</div>
+				</header>
 
 				<SearchBar onSelectGame={handleSelectGame} />
 
@@ -132,16 +143,16 @@ function App() {
 					</p>
 				)}
 
-				{!isLoading && !isError && currentData && lowestData && bundlesData && gameInfoData && (
+				{!isLoading && !isError && currentData && gameInfoData && (
 					<>
 						<GameStadistics
 							currentData={currentData}
-							lowestData={lowestData.lowest}
+							lowestData={lowestData?.lowest}
 							gameInfoData={gameInfoData.gameInfo}
 							currency={currency}
 						/>
 						<PriceChart currentData={currentData} currency={currency} />
-						<Bundles bundles={bundlesData} />
+						<Bundles bundles={bundlesData} currency={currency} />
 					</>
 				)}
 			</div>
