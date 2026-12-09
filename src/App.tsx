@@ -2,10 +2,13 @@ import "./App.css";
 import { GameStadistics } from "./components/GameStadistics/GameStadistics";
 import { SearchBar } from "./components/SearchBar/SearchBar";
 import { PriceChart } from "./components/PriceChart/PriceChart";
+import { PriceHistoryChart } from "./components/PriceHistoryChart/PriceHistoryChart";
 import { Bundles } from "./components/Bundles/Bundles";
 
 import { useEffect, useState } from "react";
 import { useGame } from "./hooks/useGame";
+import { fetchPriceHistory } from "./services/prices";
+import type { PriceHistoryData } from "./types";
 import { CurrencyCode, getSavedCurrency, saveCurrency } from "./utils/currency";
 import { getRecentGames, RecentGameItem, saveRecentGame } from "./utils/recentGames";
 
@@ -32,6 +35,8 @@ function App() {
 	const [query, setQuery] = useState("018d937f-2ee8-7008-bda8-5bc6436d8ae3");
 	const [currency, setCurrency] = useState<CurrencyCode>(() => getSavedCurrency());
 	const [recentGames, setRecentGames] = useState<RecentGameItem[]>(() => getRecentGames());
+	const [priceHistory, setPriceHistory] = useState<PriceHistoryData>({ points: [] });
+	const [isHistoryLoading, setIsHistoryLoading] = useState<boolean>(false);
 
 	useEffect(() => {
 		saveCurrency(currency);
@@ -41,6 +46,29 @@ function App() {
 		query,
 		currency
 	);
+
+	// Cargar evolución histórica de precios cuando cambia el juego o la moneda
+	useEffect(() => {
+		let active = true;
+
+		if (!query) {
+			setPriceHistory({ points: [] });
+			return;
+		}
+
+		setIsHistoryLoading(true);
+		fetchPriceHistory(query, currency)
+			.then((data) => {
+				if (active) setPriceHistory(data);
+			})
+			.finally(() => {
+				if (active) setIsHistoryLoading(false);
+			});
+
+		return () => {
+			active = false;
+		};
+	}, [query, currency]);
 
 	// Guardar automáticamente el juego cargado cuando llega la información de ITAD
 	useEffect(() => {
@@ -152,6 +180,11 @@ function App() {
 							currency={currency}
 						/>
 						<PriceChart currentData={currentData} currency={currency} />
+						<PriceHistoryChart
+							historyData={priceHistory}
+							currency={currency}
+							isLoading={isHistoryLoading}
+						/>
 						<Bundles bundles={bundlesData} currency={currency} />
 					</>
 				)}

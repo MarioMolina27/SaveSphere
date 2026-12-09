@@ -101,3 +101,17 @@ export interface GameInfoData {
     publishers?: NamedRef[];
     tags?: string[];
 }
+
+export interface PriceHistoryPoint {
+    date: string;
+    timestamp: number;
+    price: number;
+    cut?: number;
+    shop?: string;
+}
+
+export interface PriceHistoryData {
+    points: PriceHistoryPoint[];
+    lowestPrice?: number;
+    highestPrice?: number;
+}

@@ -3,6 +3,7 @@ import {
 	getCountryForCurrency,
 	getSavedCurrency,
 } from "../utils/currency";
+import type { PriceHistoryData, PriceHistoryPoint } from "../types";
 
 const apiKey = import.meta.env.VITE_ITAD_API_KEY;
 const ITAD_BASE_URL = "/api/itad";
@@ -13,6 +14,71 @@ interface RawBundleItem {
 		name?: string;
 	};
 	expiry?: string;
+}
+
+interface RawHistoryEntry {
+	timestamp?: string | number;
+	date?: string;
+	shop?: {
+		id?: number | string;
+		name?: string;
+	} | string;
+	deal?: {
+		price?: {
+			amount?: number;
+			currency?: string;
+		};
+		regular?: {
+			amount?: number;
+			currency?: string;
+		};
+		cut?: number;
+	};
+}
+
+function normalizeHistoryEntries(rawList: RawHistoryEntry[]): PriceHistoryPoint[] {
+	const parsed: PriceHistoryPoint[] = [];
+
+	for (const item of rawList) {
+		const rawPrice =
+			typeof item?.deal?.price?.amount === "number"
+				? item.deal.price.amount
+				: null;
+
+		if (typeof rawPrice !== "number" || Number.isNaN(rawPrice)) continue;
+
+		const rawTime = item?.timestamp ?? item?.date;
+		const dateObj =
+			typeof rawTime === "number"
+				? new Date(rawTime < 1e12 ? rawTime * 1000 : rawTime)
+				: rawTime
+				? new Date(rawTime)
+				: null;
+
+		if (!dateObj || Number.isNaN(dateObj.getTime())) continue;
+
+		const shopName =
+			typeof item?.shop === "string"
+				? item.shop
+				: typeof item?.shop?.name === "string"
+				? item.shop.name
+				: undefined;
+
+		parsed.push({
+			timestamp: dateObj.getTime(),
+			date: new Intl.DateTimeFormat("en-US", {
+				month: "short",
+				day: "numeric",
+				year: "2-digit",
+			}).format(dateObj),
+			price: rawPrice,
+			cut: typeof item?.deal?.cut === "number" ? item.deal.cut : undefined,
+			shop: shopName,
+		});
+	}
+
+	parsed.sort((a, b) => a.timestamp - b.timestamp);
+	return parsed;
 }
 
 export const fetchPrices = async (
@@ -119,5 +185,61 @@ export const fetchGameInfo = async (gameName: string) => {
 	} catch (error) {
 		console.error("Error al realizar la petición de información del juego:", error);
 		throw error;
+	}
+};
+
+export const fetchPriceHistory = async (
+	gameId: string,
+	currency: CurrencyCode = getSavedCurrency()
+): Promise<PriceHistoryData> => {
+	const trimmedId = gameId.trim();
+	if (!trimmedId) {
+		return { points: [] };
+	}
+
+	const country = getCountryForCurrency(currency);
+	const params = new URLSearchParams({
+		key: apiKey ?? "",
+		id: trimmedId,
+		country,
+	});
+
+	const url = `${ITAD_BASE_URL}/games/history/v2?${params.toString()}`;
+
+	try {
+		const response = await fetch(url, {
+			headers: { Accept: "application/json" },
+		});
+
+		if (!response.ok) {
+			return { points: [] };
+		}
+
+		const payload: unknown = await response.json();
+
+		const entries: RawHistoryEntry[] = Array.isArray(payload)
+			? (payload as RawHistoryEntry[])
+			: payload && typeof payload === "object"
+			? Array.isArray((payload as Record<string, unknown>).history)
+				? ((payload as Record<string, unknown>).history as RawHistoryEntry[])
+				: Array.isArray((payload as Record<string, unknown>).data)
+				? ((payload as Record<string, unknown>).data as RawHistoryEntry[])
+				: []
+			: [];
+
+		const points = normalizeHistoryEntries(entries);
+		if (points.length === 0) {
+			return { points: [] };
+		}
+
+		const prices = points.map((p) => p.price);
+		return {
+			points,
+			lowestPrice: Math.min(...prices),
+			highestPrice: Math.max(...prices),
+		};
+	} catch (error) {
+		console.error("Error al realizar la petición de historial de precios:", error);
+		return { points: [] };
 	}
 };
