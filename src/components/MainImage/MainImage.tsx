@@ -1,3 +1,4 @@
+import { useI18n } from "../../i18n/I18nProvider";
 import "./MainImage.css";
 
 interface Props {
@@ -5,10 +6,11 @@ interface Props {
 }
 
 export function MainImage({ imageUrl }: Props) {
+    const { t } = useI18n();
     return (
         <img
             src={imageUrl || "/placeholder_img.webp"}
-            alt="Game cover"
+            alt={t("stats.coverAlt")}
             className="w-full h-full object-cover block"
             onError={(e) => {
                 e.currentTarget.src = "/placeholder_img.webp";

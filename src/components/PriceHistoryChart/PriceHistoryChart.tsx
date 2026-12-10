@@ -10,7 +10,8 @@ import {
 	YAxis,
 } from "recharts";
 import type { PriceHistoryData } from "../../types";
-import { CurrencyCode, formatMoney } from "../../utils/currency";
+import type { CurrencyCode } from "../../utils/currency";
+import { useI18n } from "../../i18n/I18nProvider";
 
 interface Props {
 	historyData?: PriceHistoryData | null;
@@ -34,6 +35,8 @@ interface RechartsCustomTooltipProps {
 	payload?: RechartsTooltipPayloadItem[];
 	label?: string;
 	currency: CurrencyCode;
+	t: ReturnType<typeof useI18n>["t"];
+	formatMoney: ReturnType<typeof useI18n>["formatMoney"];
 }
 
 function CustomPriceTooltip({
@@ -41,6 +44,8 @@ function CustomPriceTooltip({
 	payload,
 	label,
 	currency,
+	t,
+	formatMoney,
 }: RechartsCustomTooltipProps) {
 	if (!active || !payload || payload.length === 0) {
 		return null;
@@ -55,7 +60,7 @@ function CustomPriceTooltip({
 			<div className="mt-1 flex items-center justify-between gap-4">
 				<span className="flex items-center gap-1.5 text-slate-600">
 					<span className="h-2 w-2 rounded-full bg-indigo-500" />
-					Price
+					{t("history.price")}
 				</span>
 				<span className="font-semibold text-slate-900 tabular-nums">
 					{formatMoney(point.Price, currency)}
@@ -63,7 +68,7 @@ function CustomPriceTooltip({
 			</div>
 			{point.shop && (
 				<p className="mt-1 text-[11px] text-slate-500">
-					Store:{" "}
+					{t("history.store")}{" "}
 					<span className="font-semibold text-indigo-700">{point.shop}</span>
 				</p>
 			)}
@@ -76,6 +81,7 @@ export function PriceHistoryChart({
 	currency = "EUR",
 	isLoading = false,
 }: Props) {
+	const { t, formatMoney, formatDate } = useI18n();
 	const rawPoints = historyData?.points;
 
 	const points = useMemo(() => {
@@ -89,9 +95,15 @@ export function PriceHistoryChart({
 			if (typeof pt.price !== "number" || !Number.isFinite(pt.price)) {
 				continue;
 			}
-			const prev = byDate.get(pt.date);
+			const dateLabel =
+				formatDate(pt.timestamp, {
+					month: "short",
+					day: "numeric",
+					year: "2-digit",
+				}) ?? pt.date;
+			const prev = byDate.get(dateLabel);
 			if (prev === undefined || pt.price < prev.price) {
-				byDate.set(pt.date, {
+				byDate.set(dateLabel, {
 					price: pt.price,
 					shop: pt.shop,
 				});
@@ -103,7 +115,7 @@ export function PriceHistoryChart({
 			Price: entry.price,
 			shop: entry.shop,
 		}));
-	}, [points]);
+	}, [points, formatDate]);
 
 	const validPrices = useMemo(
 		() =>
@@ -134,17 +146,17 @@ export function PriceHistoryChart({
 
 	return (
 		<>
-			<Title className="text-5xl font-bold mt-20 title mb-9">
-				PRICE HISTORY
+			<Title className="text-3xl sm:text-4xl lg:text-5xl font-bold mt-12 sm:mt-20 title mb-5 sm:mb-9">
+				{t("history.title")}
 			</Title>
-			<Card className="p-6 rounded-xl shadow-sm">
+			<Card className="p-4 sm:p-6 rounded-xl shadow-sm">
 				<div className="flex flex-wrap items-center justify-between gap-4 mb-5">
 					<div>
 						<h3 className="text-tremor-title text-tremor-content-strong dark:text-dark-tremor-content-strong font-bold">
-							Price evolution over time
+							{t("history.subtitle")}
 						</h3>
 						<Text className="text-xs mt-1">
-							Historical lowest daily price points across stores (hover for store details)
+							{t("history.hint")}
 						</Text>
 					</div>
 
@@ -152,12 +164,12 @@ export function PriceHistoryChart({
 						<div className="flex flex-wrap items-center gap-3 text-xs">
 							{typeof lowestPrice === "number" && (
 								<span className="rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-1 font-semibold text-emerald-800">
-									Min: {formatMoney(lowestPrice, currency)}
+									{t("history.min", { value: formatMoney(lowestPrice, currency) })}
 								</span>
 							)}
 							{typeof highestPrice === "number" && (
 								<span className="rounded-md bg-slate-100 px-2.5 py-1 font-medium text-slate-700">
-									Max: {formatMoney(highestPrice, currency)}
+									{t("history.max", { value: formatMoney(highestPrice, currency) })}
 								</span>
 							)}
 						</div>
@@ -165,13 +177,13 @@ export function PriceHistoryChart({
 				</div>
 
 				{isLoading ? (
-					<Text className="text-sm">Loading price history...</Text>
+					<Text className="text-sm">{t("history.loading")}</Text>
 				) : chartData.length > 1 ? (
-					<div className="h-72 w-full mt-4">
+					<div className="h-64 sm:h-72 w-full mt-4 -ml-2 sm:ml-0">
 						<ResponsiveContainer width="100%" height="100%">
 							<RechartsAreaChart
 								data={chartData}
-								margin={{ top: 10, right: 16, left: 4, bottom: 0 }}
+								margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
 							>
 								<defs>
 									<linearGradient id="saveSpherePriceFill" x1="0" y1="0" x2="0" y2="1">
@@ -189,17 +201,23 @@ export function PriceHistoryChart({
 									tick={{ fontSize: 11, fill: "#64748b" }}
 									tickLine={false}
 									axisLine={{ stroke: "#e2e8f0" }}
-									minTickGap={24}
+									minTickGap={32}
 								/>
 								<YAxis
 									tick={{ fontSize: 11, fill: "#64748b" }}
 									tickLine={false}
 									axisLine={false}
-									width={68}
+									width={64}
 									tickFormatter={(value) => formatMoney(Number(value), currency)}
 								/>
 								<Tooltip
-									content={<CustomPriceTooltip currency={currency} />}
+									content={
+										<CustomPriceTooltip
+											currency={currency}
+											t={t}
+											formatMoney={formatMoney}
+										/>
+									}
 								/>
 								<Area
 									type="linear"
@@ -214,7 +232,7 @@ export function PriceHistoryChart({
 					</div>
 				) : (
 					<Text className="text-sm">
-						No historical price timeline available for this game yet.
+						{t("history.empty")}
 					</Text>
 				)}
 			</Card>

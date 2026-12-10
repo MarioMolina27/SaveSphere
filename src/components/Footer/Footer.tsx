@@ -1,9 +1,13 @@
+import { useI18n } from "../../i18n/I18nProvider";
+
 export function Footer() {
+	const { t } = useI18n();
+
 	return (
-		<footer className="relative z-10 mt-20 border-t border-slate-200/80 pt-6 pb-8 text-xs text-slate-500">
+		<footer className="relative z-10 mt-14 sm:mt-20 border-t border-slate-200/80 pt-6 pb-8 text-xs text-slate-500">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<p>
-					All pricing, historical lows, and bundle data are retrieved from{" "}
+					{t("footer.prefix")}{" "}
 					<a
 						href="https://isthereanydeal.com"
 						target="_blank"
