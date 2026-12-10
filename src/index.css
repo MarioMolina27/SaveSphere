@@ -15,3 +15,18 @@ body {
 	background-color: #f7f7ff;
 	font-family: "NTR", sans-serif;
 }
+
+/* Evita que iOS amplíe el texto al girar el móvil */
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+/* Scroll horizontal sin barra visible (chips de "recientes") */
+.no-scrollbar {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+	display: none;
+}

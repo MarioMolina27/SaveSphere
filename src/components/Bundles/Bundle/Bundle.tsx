@@ -1,25 +1,15 @@
 import type { BundleItem } from "../../../types";
-import { CurrencyCode, formatMoney } from "../../../utils/currency";
+import type { CurrencyCode } from "../../../utils/currency";
+import { useI18n } from "../../../i18n/I18nProvider";
 
 interface BundleProps {
     bundle: BundleItem;
     currency?: CurrencyCode;
 }
 
-function formatExpiryDate(expiry?: string | Date | null): string | null {
-    if (!expiry) return null;
-    const date = expiry instanceof Date ? expiry : new Date(expiry);
-    if (Number.isNaN(date.getTime())) return null;
-
-    return new Intl.DateTimeFormat("en-US", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-    }).format(date);
-}
-
 export function Bundle({ bundle, currency = "EUR" }: BundleProps) {
-    const expiryLabel = formatExpiryDate(bundle.expiry);
+    const { t, formatMoney, formatDate } = useI18n();
+    const expiryLabel = formatDate(bundle.expiry);
     const totalGames =
         bundle.counts?.games ??
         bundle.tiers?.reduce(
@@ -32,7 +22,7 @@ export function Bundle({ bundle, currency = "EUR" }: BundleProps) {
         <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-2xs transition-colors hover:border-indigo-200">
             <div>
                 <div className="flex items-start justify-between gap-3">
-                    <h4 className="text-sm font-bold text-slate-900 leading-snug">
+                    <h4 className="min-w-0 text-sm font-bold text-slate-900 leading-snug break-words">
                         {bundle.title}
                     </h4>
                     {bundle.page?.name && (
@@ -45,10 +35,12 @@ export function Bundle({ bundle, currency = "EUR" }: BundleProps) {
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
                     {totalGames > 0 && (
                         <span>
-                            {totalGames} {totalGames === 1 ? "game" : "games"}
+                            {t(totalGames === 1 ? "bundle.gameOne" : "bundle.gameMany", {
+                                count: totalGames,
+                            })}
                         </span>
                     )}
-                    {expiryLabel && <span>Expires: {expiryLabel}</span>}
+                    {expiryLabel && <span>{t("bundle.expires", { date: expiryLabel })}</span>}
                 </div>
 
                 {bundle.tiers && bundle.tiers.length > 0 && (
@@ -61,8 +53,10 @@ export function Bundle({ bundle, currency = "EUR" }: BundleProps) {
                                     key={tierIdx}
                                     className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700 tabular-nums"
                                 >
-                                    Tier {tierIdx + 1}:{" "}
-                                    {formatMoney(tier.price.amount, tierCurrency)}
+                                    {t("bundle.tier", {
+                                        n: tierIdx + 1,
+                                        price: formatMoney(tier.price.amount, tierCurrency),
+                                    })}
                                 </span>
                             );
                         })}
@@ -78,7 +72,7 @@ export function Bundle({ bundle, currency = "EUR" }: BundleProps) {
                         rel="noopener noreferrer"
                         className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors"
                     >
-                        View bundle ↗
+                        {t("bundle.view")}
                     </a>
                 </div>
             )}

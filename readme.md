@@ -34,6 +34,14 @@ npm install
 npm run dev
 ```
 
+## Translations (i18n)
+
+The UI is available in Spanish and English (selector in the top bar). The language is detected from the browser on first visit and saved in `localStorage`.
+
+- All texts live in `src/i18n/translations.ts`.
+- Use them with `const { t } = useI18n()` -> `t("prices.title")` or with parameters `t("prices.showing", { shown: 3, total: 10 })`.
+- To add a language: add it to `Language`, `SUPPORTED_LANGUAGES`, `LOCALES` and create its dictionary (TypeScript reports any missing key).
+
 ## Future Enhancements
 
 - [ ] Add additional external integrations or filters for deals and bundles.

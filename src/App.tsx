@@ -12,6 +12,7 @@ import { fetchPriceHistory } from "./services/prices";
 import type { BundleItem, BundlesData, PriceHistoryData } from "./types";
 import { CurrencyCode, getSavedCurrency, saveCurrency } from "./utils/currency";
 import { getRecentGames, RecentGameItem, saveRecentGame } from "./utils/recentGames";
+import { useI18n } from "./i18n/I18nProvider";
 
 interface GameReviewItem {
 	score?: number;
@@ -49,12 +50,14 @@ interface GameInfoPayload {
 }
 
 function EmptyStateIllustration() {
+	const { t } = useI18n();
+
 	return (
 		<svg
 			viewBox="0 0 220 120"
 			className="mx-auto mb-4 h-28 w-52"
 			role="img"
-			aria-label="SaveSphere deal radar illustration"
+			aria-label={t("empty.illustrationAria")}
 		>
 			<defs>
 				<linearGradient id="ssOrbGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -157,9 +160,11 @@ function EmptyStateIllustration() {
 }
 
 function LoadingSkeleton() {
+	const { t } = useI18n();
+
 	return (
-		<div className="mt-8 space-y-12 animate-pulse" aria-label="Loading game prices">
-			<div className="h-12 w-72 rounded-lg bg-slate-200" />
+		<div className="mt-8 space-y-12 animate-pulse" aria-label={t("app.loadingAria")}>
+			<div className="h-12 w-full max-w-72 rounded-lg bg-slate-200" />
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
 				<div className="space-y-4">
 					<div className="h-64 w-full rounded-xl bg-slate-200" />
@@ -173,11 +178,6 @@ function LoadingSkeleton() {
 			<div className="h-72 w-full rounded-xl bg-slate-200" />
 		</div>
 	);
-}
-
-function formatNumber(value: number | null | undefined) {
-	if (typeof value !== "number" || Number.isNaN(value)) return "—";
-	return new Intl.NumberFormat("es-ES").format(value);
 }
 
 function normalizeBundles(rawBundles: unknown): BundlesData | BundleItem[] | undefined {
@@ -224,6 +224,7 @@ function normalizeBundles(rawBundles: unknown): BundlesData | BundleItem[] | und
 }
 
 function App() {
+	const { t, formatNumber } = useI18n();
 	const [query, setQuery] = useState("");
 	const [currency, setCurrency] = useState<CurrencyCode>(() => getSavedCurrency());
 	const [recentGames, setRecentGames] = useState<RecentGameItem[]>(() => getRecentGames());
@@ -336,24 +337,23 @@ function App() {
 				/>
 			</div>
 
-			<div className="content relative z-10 w-full max-w-[1460px] mx-auto px-3 sm:px-5 lg:px-6 mt-8">
+			<div className="content relative z-10 w-full max-w-[1460px] mx-auto px-3 sm:px-5 lg:px-6 mt-6 sm:mt-8">
 				{query && isLoading && <LoadingSkeleton />}
 
 				{query && isError && (
 					<p className="text-center text-red-600 my-12">
-						Could not load game data. Please try another title.
+						{t("app.loadError")}
 					</p>
 				)}
 
 				{!query && (
-					<section className="rounded-2xl border border-slate-200/90 bg-white/95 p-8 sm:p-10 text-center shadow-2xs">
+					<section className="rounded-2xl border border-slate-200/90 bg-white/95 p-6 sm:p-10 text-center shadow-2xs">
 						<EmptyStateIllustration />
 						<h2 className="title text-lg font-bold uppercase tracking-wide">
-							Search a game to get started
+							{t("empty.title")}
 						</h2>
 						<p className="mt-2 text-sm text-slate-500 max-w-md mx-auto">
-							Type a title in the search bar above or pick one of your recent games to
-							explore current deals, price history, bundles, reviews, and external links.
+							{t("empty.description")}
 						</p>
 					</section>
 				)}
@@ -361,7 +361,7 @@ function App() {
 				{query && !isLoading && !isError && currentData && gameInfoData && (
 					<div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
 						{/* Columna izquierda: contenido principal desplazado hacia la izquierda */}
-						<div className="xl:col-span-8 space-y-10 min-w-0">
+						<div className="xl:col-span-8 space-y-8 sm:space-y-10 min-w-0">
 							<GameStadistics
 								currentData={currentData}
 								lowestData={lowestData?.lowest ?? undefined}
@@ -380,9 +380,9 @@ function App() {
 						{/* Columna derecha: enlaces externos y datos de ITAD */}
 						<aside className="xl:col-span-4 space-y-6 min-w-0">
 							{externalLinks.length > 0 && (
-								<section className="rounded-2xl border border-slate-200/90 bg-white/95 p-5 shadow-2xs">
+								<section className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 sm:p-5 shadow-2xs">
 									<h2 className="title text-base font-bold tracking-wide uppercase">
-										External Links
+										{t("links.title")}
 									</h2>
 									<div className="mt-3.5 flex flex-col gap-2 text-sm">
 										{externalLinks.map((link) => (
@@ -402,9 +402,9 @@ function App() {
 							)}
 
 							{reviews.length > 0 && (
-								<section className="rounded-2xl border border-slate-200/90 bg-white/95 p-5 shadow-2xs">
+								<section className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 sm:p-5 shadow-2xs">
 									<h2 className="title text-base font-bold tracking-wide uppercase">
-										Reviews
+										{t("reviews.title")}
 									</h2>
 
 									<div className="mt-4 space-y-2.5 text-sm">
@@ -421,16 +421,16 @@ function App() {
 															rel="noopener noreferrer"
 															className="font-semibold text-slate-800 hover:text-indigo-600 underline-offset-2 hover:underline"
 														>
-															{rev.source || "Review"}
+															{rev.source || t("reviews.fallback")}
 														</a>
 													) : (
 														<span className="font-semibold text-slate-800">
-															{rev.source || "Review"}
+															{rev.source || t("reviews.fallback")}
 														</span>
 													)}
 													{typeof rev.count === "number" && (
 														<p className="text-xs text-slate-500">
-															{formatNumber(rev.count)} reviews
+															{t("reviews.count", { count: formatNumber(rev.count) })}
 														</p>
 													)}
 												</div>
@@ -445,15 +445,15 @@ function App() {
 							)}
 
 							{(info?.players || info?.stats) && (
-								<section className="rounded-2xl border border-slate-200/90 bg-white/95 p-5 shadow-2xs">
+								<section className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 sm:p-5 shadow-2xs">
 									<h2 className="title text-base font-bold tracking-wide uppercase">
-										Players &amp; Community
+										{t("players.title")}
 									</h2>
 
 									<dl className="mt-4 space-y-2.5 text-sm">
 										{typeof info?.players?.recent === "number" && (
 											<div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5">
-												<dt className="text-slate-600">Recent players</dt>
+												<dt className="text-slate-600">{t("players.recent")}</dt>
 												<dd className="font-semibold text-slate-900">
 													{formatNumber(info.players.recent)}
 												</dd>
@@ -461,7 +461,7 @@ function App() {
 										)}
 										{typeof info?.players?.peak === "number" && (
 											<div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5">
-												<dt className="text-slate-600">Peak players</dt>
+												<dt className="text-slate-600">{t("players.peak")}</dt>
 												<dd className="font-semibold text-slate-900">
 													{formatNumber(info.players.peak)}
 												</dd>
@@ -469,7 +469,7 @@ function App() {
 										)}
 										{typeof info?.stats?.rank === "number" && (
 											<div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5">
-												<dt className="text-slate-600">ITAD rank</dt>
+												<dt className="text-slate-600">{t("players.rank")}</dt>
 												<dd className="font-semibold text-slate-900">
 													#{formatNumber(info.stats.rank)}
 												</dd>
@@ -477,7 +477,7 @@ function App() {
 										)}
 										{typeof info?.stats?.waitlisted === "number" && (
 											<div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5">
-												<dt className="text-slate-600">Waitlisted</dt>
+												<dt className="text-slate-600">{t("players.waitlisted")}</dt>
 												<dd className="font-semibold text-slate-900">
 													{formatNumber(info.stats.waitlisted)}
 												</dd>
@@ -485,7 +485,7 @@ function App() {
 										)}
 										{typeof info?.stats?.collected === "number" && (
 											<div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5">
-												<dt className="text-slate-600">Collected</dt>
+												<dt className="text-slate-600">{t("players.collected")}</dt>
 												<dd className="font-semibold text-slate-900">
 													{formatNumber(info.stats.collected)}
 												</dd>

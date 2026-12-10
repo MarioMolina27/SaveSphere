@@ -28,13 +28,14 @@ export function getCountryForCurrency(currency: CurrencyCode): string {
 
 export function formatMoney(
     amount: number | undefined | null,
-    currency: CurrencyCode = "EUR"
+    currency: CurrencyCode = "EUR",
+    locale?: string
 ): string {
     if (typeof amount !== "number" || Number.isNaN(amount)) {
-        return "none";
+        return "—";
     }
 
-    const locale = currency === "EUR" ? "es-ES" : "en-US";
+    locale = locale ?? (currency === "EUR" ? "es-ES" : "en-US");
     return new Intl.NumberFormat(locale, {
         style: "currency",
         currency,
