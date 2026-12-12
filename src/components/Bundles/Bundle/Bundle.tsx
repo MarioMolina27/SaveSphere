@@ -1,13 +1,16 @@
 import type { BundleItem } from "../../../types";
 import type { CurrencyCode } from "../../../utils/currency";
 import { useI18n } from "../../../i18n/I18nProvider";
+import { stagger } from "../../../utils/motion";
 
 interface BundleProps {
     bundle: BundleItem;
     currency?: CurrencyCode;
+    /** Posición en el listado (escalona la animación de entrada) */
+    index?: number;
 }
 
-export function Bundle({ bundle, currency = "EUR" }: BundleProps) {
+export function Bundle({ bundle, currency = "EUR", index = 0 }: BundleProps) {
     const { t, formatMoney, formatDate } = useI18n();
     const expiryLabel = formatDate(bundle.expiry);
     const totalGames =
@@ -19,7 +22,10 @@ export function Bundle({ bundle, currency = "EUR" }: BundleProps) {
         0;
 
     return (
-        <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-2xs transition-colors hover:border-indigo-200">
+        <article
+            style={stagger(index)}
+            className="flex animate-fade-up flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-2xs transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md"
+        >
             <div>
                 <div className="flex items-start justify-between gap-3">
                     <h4 className="min-w-0 text-sm font-bold text-slate-900 leading-snug break-words">

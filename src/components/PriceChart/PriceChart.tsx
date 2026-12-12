@@ -4,6 +4,7 @@ import type { CurrentData, DealItem, PriceGameEntry } from "../../types";
 import type { CurrencyCode } from "../../utils/currency";
 import { extractDealExtraInfo } from "../../utils/dealExtras";
 import { useI18n } from "../../i18n/I18nProvider";
+import { stagger } from "../../utils/motion";
 
 interface Props {
     currentData: CurrentData;
@@ -35,6 +36,8 @@ interface DealRowProps {
     highlight?: boolean;
     barPercent: number;
     priceLabel: string;
+    /** Posición en la lista (para escalonar la animación de entrada) */
+    index: number;
 }
 
 /**
@@ -52,6 +55,7 @@ function DealRow({
     highlight = false,
     barPercent,
     priceLabel,
+    index,
 }: DealRowProps) {
     const bgClass = highlight
         ? "bg-amber-100/80 hover:bg-amber-100"
@@ -104,25 +108,32 @@ function DealRow({
             {/* Barra fina proporcional al precio (no tapa el texto) */}
             <span
                 aria-hidden="true"
-                className={`absolute bottom-0 left-0 h-1 rounded-r-full ${barClass}`}
-                style={{ width: `${barPercent}%` }}
+                className={`absolute bottom-0 left-0 h-1 origin-left animate-grow-x rounded-r-full ${barClass}`}
+                style={{
+                    width: `${barPercent}%`,
+                    animationDelay: `${Math.min(index, 14) * 30 + 200}ms`,
+                }}
             />
         </>
     );
 
-    const rowClass = `group relative block overflow-hidden rounded-md transition-colors ${bgClass}`;
+    const rowClass = `group relative block animate-fade-up overflow-hidden rounded-md transition-colors ${bgClass}`;
+    const rowStyle = stagger(index, 30, 14);
 
     return href ? (
         <a
             href={href}
             target="_blank"
             rel="noopener noreferrer"
+            style={rowStyle}
             className={`${rowClass} focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500`}
         >
             {content}
         </a>
     ) : (
-        <div className={rowClass}>{content}</div>
+        <div className={rowClass} style={rowStyle}>
+            {content}
+        </div>
     );
 }
 
@@ -270,6 +281,7 @@ export function PriceChart({ currentData, currency = "EUR" }: Props) {
                     Math.min(100, (priceAmount / maxPriceInList) * 100)
                 )}
                 priceLabel={formatMoney(priceAmount, effectiveCurrency)}
+                index={index}
             />
         );
     };
