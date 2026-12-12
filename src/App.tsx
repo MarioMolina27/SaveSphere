@@ -396,7 +396,7 @@ function App() {
 
 	return (
 		<div className="relative min-h-screen overflow-x-clip bg-[#f4f5fb] text-slate-900 pb-16">
-			<Toaster position="top-center" richColors closeButton />
+			<Toaster position="bottom-center" richColors closeButton />
 			<div
 				aria-hidden="true"
 				className="pointer-events-none fixed inset-0 z-0"

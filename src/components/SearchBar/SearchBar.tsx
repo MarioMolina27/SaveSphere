@@ -51,6 +51,8 @@ export function SearchBar({
 	const [isSearching, setIsSearching] = useState(false);
 	const [searchError, setSearchError] = useState(false);
 	const [isOpen, setIsOpen] = useState(false);
+	// Menú desplegable (hamburguesa) con moneda, idioma y recientes en móvil/tablet
+	const [menuOpen, setMenuOpen] = useState(false);
 
 	const wishlistButton = (
 		<button
@@ -80,6 +82,29 @@ export function SearchBar({
 					{wishlistAlerts}
 				</span>
 			)}
+		</button>
+	);
+
+	const menuButton = (
+		<button
+			type="button"
+			onClick={() => setMenuOpen((open) => !open)}
+			aria-expanded={menuOpen}
+			aria-controls="navbar-menu"
+			aria-label={menuOpen ? t("menu.close") : t("menu.open")}
+			className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer"
+		>
+			<svg
+				viewBox="0 0 24 24"
+				className="h-5 w-5"
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="2"
+				strokeLinecap="round"
+				aria-hidden="true"
+			>
+				{menuOpen ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+			</svg>
 		</button>
 	);
 
@@ -190,7 +215,7 @@ export function SearchBar({
 			>
 				<div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
 					{/* Marca + icono (+ botón de deseos en móvil) */}
-					<div className="flex items-start justify-between gap-3 lg:justify-start">
+					<div className="flex items-center justify-between gap-3 lg:justify-start">
 					<div className="flex items-center gap-3 sm:gap-3.5 min-w-0 lg:shrink-0">
 						<img
 							src="/favicon.png"
@@ -201,12 +226,15 @@ export function SearchBar({
 							<h1 className="text-xl font-bold tracking-tight text-slate-900 leading-none">
 								SaveSphere
 							</h1>
-							<p className="text-xs sm:text-sm text-slate-500 mt-1 sm:mt-1.5 leading-snug">
+							<p className="hidden sm:block text-xs sm:text-sm text-slate-500 mt-1 sm:mt-1.5 leading-snug">
 								{t("app.tagline")}
 							</p>
 						</div>
 					</div>
-					<div className="shrink-0 lg:hidden">{wishlistButton}</div>
+					<div className="flex shrink-0 items-center gap-2 lg:hidden">
+						{wishlistButton}
+						{menuButton}
+					</div>
 					</div>
 
 					{/* Buscador + desplegable */}
@@ -308,7 +336,12 @@ export function SearchBar({
 					</div>
 
 					{/* Moneda + idioma */}
-					<div className="grid grid-cols-2 gap-3 lg:flex lg:items-center lg:gap-4 lg:shrink-0">
+					<div
+						id="navbar-menu"
+						className={`${
+							menuOpen ? "grid" : "hidden"
+						} grid-cols-2 gap-3 lg:flex lg:items-center lg:gap-4 lg:shrink-0`}
+					>
 						<div className="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-2.5">
 							<label htmlFor="currency-select" className="text-xs lg:text-sm font-medium text-slate-600">
 								{t("search.currency")}
@@ -347,7 +380,11 @@ export function SearchBar({
 
 				{/* Fila inferior integrada de recientes */}
 				{recentGames.length > 0 && (
-					<div className="no-scrollbar mt-4 pt-4 border-t border-slate-100 flex items-center gap-2 sm:gap-2.5 overflow-x-auto">
+					<div
+						className={`no-scrollbar mt-4 pt-4 border-t border-slate-100 ${
+							menuOpen ? "flex" : "hidden"
+						} lg:flex items-center gap-2 sm:gap-2.5 overflow-x-auto`}
+					>
 						<span className="text-xs sm:text-sm font-semibold text-slate-500 shrink-0 mr-1">
 							{t("search.recent")}
 						</span>
@@ -357,7 +394,10 @@ export function SearchBar({
 								<button
 									key={item.id}
 									type="button"
-									onClick={() => onSelectGame(item)}
+									onClick={() => {
+										setMenuOpen(false);
+										onSelectGame(item);
+									}}
 									className={`shrink-0 max-w-[14rem] truncate text-xs sm:text-sm font-medium px-3 sm:px-3.5 py-1.5 rounded-full border transition-colors cursor-pointer ${
 										isCurrent
 											? "bg-indigo-50 border-indigo-200 text-indigo-700"

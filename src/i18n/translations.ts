@@ -29,6 +29,8 @@ const en = {
 	"search.currency": "Currency:",
 	"search.language": "Language:",
 	"search.recent": "Recent:",
+	"menu.open": "Open menu",
+	"menu.close": "Close menu",
 
 	// Estado vacío / carga / error
 	"app.loadingAria": "Loading game prices",
@@ -180,6 +182,8 @@ const es: Dictionary = {
 	"search.currency": "Moneda:",
 	"search.language": "Idioma:",
 	"search.recent": "Recientes:",
+	"menu.open": "Abrir menú",
+	"menu.close": "Cerrar menú",
 
 	"app.loadingAria": "Cargando precios del juego",
 	"app.loadError": "No se han podido cargar los datos del juego. Prueba con otro título.",
