@@ -19,6 +19,7 @@ import type { BundleItem, BundlesData, PriceHistoryData } from "./types";
 import { CurrencyCode, getSavedCurrency, saveCurrency } from "./utils/currency";
 import { getRecentGames, RecentGameItem, saveRecentGame } from "./utils/recentGames";
 import { useI18n } from "./i18n/I18nProvider";
+import { prefersReducedMotion, stagger } from "./utils/motion";
 
 interface GameReviewItem {
 	score?: number;
@@ -61,7 +62,7 @@ function EmptyStateIllustration() {
 	return (
 		<svg
 			viewBox="0 0 220 120"
-			className="mx-auto mb-4 h-28 w-52"
+			className="mx-auto mb-4 h-28 w-52 animate-float"
 			role="img"
 			aria-label={t("empty.illustrationAria")}
 		>
@@ -324,7 +325,7 @@ function App() {
 
 	const handleOpenFromWishlist = (item: WishlistItem) => {
 		handleSelectGame({ id: item.id, title: item.title, imageUrl: item.imageUrl });
-		window.scrollTo({ top: 0, behavior: "smooth" });
+		window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 	};
 
 	const handleSelectGame = (game: RecentGameItem) => {
@@ -426,6 +427,7 @@ function App() {
 
 			<div className="content relative z-10 w-full max-w-[1460px] mx-auto px-3 sm:px-5 lg:px-6 mt-6 sm:mt-8">
 				{showWishlist && (
+					<div className="animate-fade-in">
 					<WishlistPanel
 						items={wishlist.items}
 						prices={wishlistPrices}
@@ -436,6 +438,7 @@ function App() {
 						onRemove={wishlist.remove}
 						onTargetChange={(id, value) => wishlist.setTarget(id, value, currency)}
 					/>
+					</div>
 				)}
 
 				{!showWishlist && query && isLoading && <LoadingSkeleton />}
@@ -447,7 +450,7 @@ function App() {
 				)}
 
 				{!showWishlist && !query && (
-					<section className="rounded-2xl border border-slate-200/90 bg-white/95 p-6 sm:p-10 text-center shadow-2xs">
+					<section className="animate-fade-up rounded-2xl border border-slate-200/90 bg-white/95 p-6 sm:p-10 text-center shadow-2xs">
 						<EmptyStateIllustration />
 						<h2 className="title text-lg font-bold uppercase tracking-wide">
 							{t("empty.title")}
@@ -459,9 +462,10 @@ function App() {
 				)}
 
 				{!showWishlist && query && !isLoading && !isError && currentData && gameInfoData && (
-					<div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+					<div key={query} className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
 						{/* Columna izquierda: contenido principal desplazado hacia la izquierda */}
 						<div className="xl:col-span-8 space-y-8 sm:space-y-10 min-w-0">
+							<div className="animate-fade-up">
 							<GameStadistics
 								currentData={currentData}
 								lowestData={lowestData?.lowest ?? undefined}
@@ -483,17 +487,27 @@ function App() {
 									</div>
 								}
 							/>
-							<PriceChart currentData={currentData} currency={currency} />
+							</div>
+							<div className="animate-fade-up" style={stagger(1, 90)}>
+								<PriceChart currentData={currentData} currency={currency} />
+							</div>
+							<div className="animate-fade-up" style={stagger(2, 90)}>
 							<PriceHistoryChart
 								historyData={priceHistory}
 								currency={currency}
 								isLoading={isHistoryLoading}
 							/>
-							<Bundles bundles={normalizedBundles} currency={currency} />
+							</div>
+							<div className="animate-fade-up" style={stagger(3, 90)}>
+								<Bundles bundles={normalizedBundles} currency={currency} />
+							</div>
 						</div>
 
 						{/* Columna derecha: enlaces externos y datos de ITAD */}
-						<aside className="xl:col-span-4 space-y-6 min-w-0">
+						<aside
+							className="animate-fade-up xl:col-span-4 space-y-6 min-w-0"
+							style={stagger(1, 90)}
+						>
 							<div className="hidden xl:block">
 								<GameWishlistControls
 									idPrefix="target-side"

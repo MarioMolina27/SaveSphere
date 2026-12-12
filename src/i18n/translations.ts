@@ -161,6 +161,7 @@ const en = {
 	"wishlist.toastView": "View",
 
 	// Pie
+	"footer.githubAria": "Author's GitHub profile (opens in a new tab)",
 	"footer.prefix": "All pricing, historical lows, and bundle data are retrieved from",
 } as const;
 
@@ -306,6 +307,7 @@ const es: Dictionary = {
 	"wishlist.toastMany": "{count} juegos de tu lista de deseos han alcanzado tu precio objetivo",
 	"wishlist.toastView": "Ver",
 
+	"footer.githubAria": "Perfil de GitHub del autor (se abre en una pestaña nueva)",
 	"footer.prefix": "Todos los precios, mínimos históricos y datos de packs proceden de",
 };
 

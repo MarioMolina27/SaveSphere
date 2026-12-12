@@ -66,8 +66,8 @@ function PercentageBar({ percentage }: { percentage: number }) {
     return (
         <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
             <div
-                className="h-full rounded-full bg-slate-700 transition-all duration-300"
-                style={{ width: `${safeWidth}%` }}
+                className="h-full origin-left animate-grow-x rounded-full bg-slate-700 transition-all duration-300"
+                style={{ width: `${safeWidth}%`, animationDelay: "200ms" }}
             />
         </div>
     );

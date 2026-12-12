@@ -30,3 +30,17 @@ html {
 .no-scrollbar::-webkit-scrollbar {
 	display: none;
 }
+
+/* Accesibilidad: si el sistema pide "reducir movimiento", las animaciones y
+   transiciones se vuelven instantáneas (los elementos quedan en su estado final). */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		animation-delay: 0ms !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

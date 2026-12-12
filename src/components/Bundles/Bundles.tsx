@@ -51,6 +51,7 @@ export function Bundles({ bundles, currency = "EUR" }: Props) {
                                 key={`${item.id ?? item.title}-${index}`}
                                 bundle={item}
                                 currency={currency}
+                                index={index}
                             />
                         ))}
                     </div>

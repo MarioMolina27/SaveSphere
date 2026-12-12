@@ -2,6 +2,7 @@ import { Card, Text, Title } from "@tremor/react";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { WishlistPriceInfo } from "../../services/prices";
 import type { CurrencyCode } from "../../utils/currency";
+import { stagger } from "../../utils/motion";
 import { evaluateTarget, WishlistItem } from "../../utils/wishlist";
 import { TargetPriceInput } from "./TargetPriceInput";
 import { TargetStatus } from "./TargetStatus";
@@ -70,12 +71,13 @@ export function WishlistPanel({
 						)}
 
 						<ul className="mt-4 space-y-3">
-							{rows.map(({ item, info, evaluation }) => {
+							{rows.map(({ item, info, evaluation }, index) => {
 								const reached = evaluation.status === "reached";
 								return (
 									<li
 										key={item.id}
-										className={`rounded-xl border p-3 sm:p-4 ${
+										style={stagger(index)}
+										className={`animate-fade-up rounded-xl border p-3 sm:p-4 transition-shadow hover:shadow-md ${
 											reached
 												? "border-emerald-300 bg-emerald-50/70"
 												: "border-slate-200 bg-white"

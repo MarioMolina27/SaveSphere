@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { CurrencyCode } from "../../utils/currency";
 import { evaluateTarget, WishlistItem } from "../../utils/wishlist";
@@ -27,6 +28,8 @@ export function GameWishlistControls({
 	className = "mt-4",
 }: Props) {
 	const { t } = useI18n();
+	// Pequeño "pop" de la estrella solo cuando el usuario añade el juego
+	const [pop, setPop] = useState(false);
 	const inWishlist = Boolean(item);
 	const evaluation = evaluateTarget(item, bestAmount, currency);
 
@@ -40,17 +43,25 @@ export function GameWishlistControls({
 		>
 			<button
 				type="button"
-				onClick={onToggle}
+				onClick={() => {
+					if (!inWishlist) setPop(true);
+					onToggle();
+				}}
 				aria-pressed={inWishlist}
 				aria-label={inWishlist ? t("wishlist.remove") : t("wishlist.add")}
 				title={inWishlist ? t("wishlist.remove") : t("wishlist.add")}
-				className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+				className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition active:scale-95 cursor-pointer ${
 					inWishlist
 						? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
 						: "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
 				}`}
 			>
-				<StarIcon filled={inWishlist} className="h-4 w-4" />
+				<span
+					className={`inline-flex ${pop && inWishlist ? "animate-pop" : ""}`}
+					onAnimationEnd={() => setPop(false)}
+				>
+					<StarIcon filled={inWishlist} className="h-4 w-4" />
+				</span>
 				{inWishlist ? t("wishlist.inList") : t("wishlist.add")}
 			</button>
 

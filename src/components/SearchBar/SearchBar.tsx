@@ -60,7 +60,7 @@ export function SearchBar({
 			onClick={onToggleWishlist}
 			aria-pressed={wishlistOpen}
 			aria-label={t("wishlist.buttonAria", { count: wishlistCount })}
-			className={`relative inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+			className={`relative inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition active:scale-95 cursor-pointer ${
 				wishlistOpen
 					? "border-amber-300 bg-amber-50 text-amber-800"
 					: "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
@@ -77,7 +77,7 @@ export function SearchBar({
 				<span
 					role="status"
 					aria-label={t("wishlist.alertsAria", { count: wishlistAlerts })}
-					className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-500 px-1 text-[11px] font-bold text-white ring-2 ring-white"
+					className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[1.25rem] animate-badge-pulse items-center justify-center rounded-full bg-emerald-500 px-1 text-[11px] font-bold text-white ring-2 ring-white"
 				>
 					{wishlistAlerts}
 				</span>
@@ -92,7 +92,7 @@ export function SearchBar({
 			aria-expanded={menuOpen}
 			aria-controls="navbar-menu"
 			aria-label={menuOpen ? t("menu.close") : t("menu.open")}
-			className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer"
+			className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 transition active:scale-95 cursor-pointer"
 		>
 			<svg
 				viewBox="0 0 24 24"
@@ -261,7 +261,7 @@ export function SearchBar({
 										onClick={handleClear}
 										aria-label={t("search.clear")}
 										title={t("search.clear")}
-										className="absolute right-3 flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer transition-colors"
+										className="absolute right-3 flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer transition active:scale-95"
 									>
 										✕
 									</button>
@@ -270,14 +270,14 @@ export function SearchBar({
 
 							<button
 								type="submit"
-								className="shrink-0 rounded-xl bg-slate-900 hover:bg-slate-800 px-4 sm:px-5 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer"
+								className="shrink-0 rounded-xl bg-slate-900 hover:bg-slate-800 px-4 sm:px-5 py-2.5 text-sm font-semibold text-white transition active:scale-95 cursor-pointer"
 							>
 								{t("search.button")}
 							</button>
 						</form>
 
 						{showDropdown && (
-							<div className="absolute left-0 right-0 z-30 mt-2 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden">
+							<div className="absolute left-0 right-0 z-30 mt-2 origin-top animate-scale-in rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden">
 								{inputValue.trim().length > 0 && inputValue.trim().length < 2 && (
 									<p className="px-4 py-3 text-sm text-slate-500">
 										{t("search.minChars")}
@@ -312,7 +312,7 @@ export function SearchBar({
 												<button
 													type="button"
 													onClick={() => handleSelect(item)}
-													className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-sm text-slate-800 hover:bg-indigo-50/60 transition-colors cursor-pointer"
+													className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-sm text-slate-800 hover:bg-indigo-50/60 transition active:scale-95 cursor-pointer"
 												>
 													<img
 														src={getItemImage(item) || PLACEHOLDER_IMG}
@@ -340,7 +340,7 @@ export function SearchBar({
 						id="navbar-menu"
 						className={`${
 							menuOpen ? "grid" : "hidden"
-						} grid-cols-2 gap-3 lg:flex lg:items-center lg:gap-4 lg:shrink-0`}
+						} animate-slide-down lg:animate-none grid-cols-2 gap-3 lg:flex lg:items-center lg:gap-4 lg:shrink-0`}
 					>
 						<div className="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-2.5">
 							<label htmlFor="currency-select" className="text-xs lg:text-sm font-medium text-slate-600">
@@ -383,7 +383,7 @@ export function SearchBar({
 					<div
 						className={`no-scrollbar mt-4 pt-4 border-t border-slate-100 ${
 							menuOpen ? "flex" : "hidden"
-						} lg:flex items-center gap-2 sm:gap-2.5 overflow-x-auto`}
+						} animate-slide-down lg:animate-none lg:flex items-center gap-2 sm:gap-2.5 overflow-x-auto`}
 					>
 						<span className="text-xs sm:text-sm font-semibold text-slate-500 shrink-0 mr-1">
 							{t("search.recent")}
@@ -398,7 +398,7 @@ export function SearchBar({
 										setMenuOpen(false);
 										onSelectGame(item);
 									}}
-									className={`shrink-0 max-w-[14rem] truncate text-xs sm:text-sm font-medium px-3 sm:px-3.5 py-1.5 rounded-full border transition-colors cursor-pointer ${
+									className={`shrink-0 max-w-[14rem] truncate text-xs sm:text-sm font-medium px-3 sm:px-3.5 py-1.5 rounded-full border transition active:scale-95 cursor-pointer ${
 										isCurrent
 											? "bg-indigo-50 border-indigo-200 text-indigo-700"
 											: "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
