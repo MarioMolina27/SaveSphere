@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Card, Metric, Text, Grid, Col, Title } from "@tremor/react";
 import { MainImage } from "../MainImage/MainImage";
 import type {
@@ -16,6 +17,8 @@ interface Props {
     lowestData: LowestData | undefined;
     gameInfoData: GameInfoData;
     currency?: CurrencyCode;
+    /** Contenido extra bajo las etiquetas (p. ej. controles de wishlist) */
+    actions?: ReactNode;
 }
 
 function extractOptionalDate(value: unknown): string | Date | null {
@@ -75,6 +78,7 @@ export function GameStadistics({
     lowestData,
     gameInfoData,
     currency = "EUR",
+    actions,
 }: Props) {
     const { t, formatMoney, formatDate } = useI18n();
     const rawGames: PriceGameEntry[] = Array.isArray(currentData?.game)
@@ -203,6 +207,7 @@ export function GameStadistics({
                                 ))}
                             </div>
                         )}
+                        {actions}
                     </div>
                 </Col>
 

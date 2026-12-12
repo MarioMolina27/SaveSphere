@@ -5,9 +5,15 @@ import { PriceChart } from "./components/PriceChart/PriceChart";
 import { PriceHistoryChart } from "./components/PriceHistoryChart/PriceHistoryChart";
 import { Bundles } from "./components/Bundles/Bundles";
 import { Footer } from "./components/Footer/Footer";
+import { WishlistPanel } from "./components/Wishlist/WishlistPanel";
+import { GameWishlistControls } from "./components/Wishlist/GameWishlistControls";
+import { Toaster, toast } from "sonner";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useGame } from "./hooks/useGame";
+import { useWishlist } from "./hooks/useWishlist";
+import { useWishlistPrices } from "./hooks/useWishlistPrices";
+import { evaluateTarget, WishlistItem } from "./utils/wishlist";
 import { fetchPriceHistory } from "./services/prices";
 import type { BundleItem, BundlesData, PriceHistoryData } from "./types";
 import { CurrencyCode, getSavedCurrency, saveCurrency } from "./utils/currency";
@@ -230,6 +236,9 @@ function App() {
 	const [recentGames, setRecentGames] = useState<RecentGameItem[]>(() => getRecentGames());
 	const [priceHistory, setPriceHistory] = useState<PriceHistoryData>({ points: [] });
 	const [isHistoryLoading, setIsHistoryLoading] = useState<boolean>(false);
+	const [showWishlist, setShowWishlist] = useState(false);
+	const wishlist = useWishlist();
+	const announcedRef = useRef<Set<string>>(new Set());
 
 	useEffect(() => {
 		saveCurrency(currency);
@@ -276,7 +285,50 @@ function App() {
 		}
 	}, [gameInfoData]);
 
+	// Precios actuales de toda la wishlist (se consultan al abrir la app)
+	const wishlistIds = useMemo(() => wishlist.items.map((item) => item.id), [wishlist.items]);
+	const {
+		data: wishlistPrices,
+		isLoading: isWishlistLoading,
+		isError: isWishlistError,
+	} = useWishlistPrices(wishlistIds, currency);
+
+	const reachedIds = useMemo(
+		() =>
+			wishlist.items
+				.filter(
+					(item) =>
+						evaluateTarget(item, wishlistPrices?.[item.id]?.amount, currency).status ===
+						"reached"
+				)
+				.map((item) => item.id),
+		[wishlist.items, wishlistPrices, currency]
+	);
+
+	// Aviso (una vez por juego y sesión) cuando se alcanza un precio objetivo
+	useEffect(() => {
+		const fresh = reachedIds.filter((id) => !announcedRef.current.has(id));
+		if (fresh.length === 0) return;
+		fresh.forEach((id) => announcedRef.current.add(id));
+
+		toast.success(
+			fresh.length === 1
+				? t("wishlist.toastOne")
+				: t("wishlist.toastMany", { count: fresh.length }),
+			{
+				duration: 8000,
+				action: { label: t("wishlist.toastView"), onClick: () => setShowWishlist(true) },
+			}
+		);
+	}, [reachedIds, t]);
+
+	const handleOpenFromWishlist = (item: WishlistItem) => {
+		handleSelectGame({ id: item.id, title: item.title, imageUrl: item.imageUrl });
+		window.scrollTo({ top: 0, behavior: "smooth" });
+	};
+
 	const handleSelectGame = (game: RecentGameItem) => {
+		setShowWishlist(false);
 		setQuery(game.id);
 		const updated = saveRecentGame(game);
 		setRecentGames(updated);
@@ -287,6 +339,36 @@ function App() {
 	};
 
 	const info = (gameInfoData?.gameInfo || null) as GameInfoPayload | null;
+
+	// Mejor precio actual del juego abierto (para comparar con el objetivo)
+	const currentBestAmount = useMemo(() => {
+		const deals: Array<{ price?: { amount?: number } }> = currentData?.game?.[0]?.deals ?? [];
+		const amounts = deals
+			.map((deal) => deal?.price?.amount)
+			.filter((n): n is number => typeof n === "number");
+		return amounts.length ? Math.min(...amounts) : undefined;
+	}, [currentData]);
+
+	const currentWishlistItem = wishlist.items.find((item) => item.id === query);
+
+	const handleToggleWishlist = () => {
+		if (!query) return;
+		if (currentWishlistItem) {
+			wishlist.remove(query);
+			return;
+		}
+		const assets = gameInfoData?.gameInfo?.assets;
+		wishlist.add({
+			id: query,
+			title: gameInfoData?.gameInfo?.title ?? query,
+			imageUrl:
+				assets?.boxart ||
+				assets?.banner145 ||
+				assets?.banner300 ||
+				assets?.banner400 ||
+				assets?.banner600,
+		});
+	};
 	const normalizedBundles = useMemo(() => normalizeBundles(bundlesData), [bundlesData]);
 	const reviews = info?.reviews ?? [];
 
@@ -314,6 +396,7 @@ function App() {
 
 	return (
 		<div className="relative min-h-screen overflow-x-clip bg-[#f4f5fb] text-slate-900 pb-16">
+			<Toaster position="top-center" richColors closeButton />
 			<div
 				aria-hidden="true"
 				className="pointer-events-none fixed inset-0 z-0"
@@ -334,19 +417,36 @@ function App() {
 					onCurrencyChange={handleCurrencyChange}
 					recentGames={recentGames}
 					currentGameId={query}
+					wishlistCount={wishlist.items.length}
+					wishlistAlerts={reachedIds.length}
+					wishlistOpen={showWishlist}
+					onToggleWishlist={() => setShowWishlist((open) => !open)}
 				/>
 			</div>
 
 			<div className="content relative z-10 w-full max-w-[1460px] mx-auto px-3 sm:px-5 lg:px-6 mt-6 sm:mt-8">
-				{query && isLoading && <LoadingSkeleton />}
+				{showWishlist && (
+					<WishlistPanel
+						items={wishlist.items}
+						prices={wishlistPrices}
+						isLoading={isWishlistLoading}
+						isError={isWishlistError}
+						currency={currency}
+						onOpen={handleOpenFromWishlist}
+						onRemove={wishlist.remove}
+						onTargetChange={(id, value) => wishlist.setTarget(id, value, currency)}
+					/>
+				)}
 
-				{query && isError && (
+				{!showWishlist && query && isLoading && <LoadingSkeleton />}
+
+				{!showWishlist && query && isError && (
 					<p className="text-center text-red-600 my-12">
 						{t("app.loadError")}
 					</p>
 				)}
 
-				{!query && (
+				{!showWishlist && !query && (
 					<section className="rounded-2xl border border-slate-200/90 bg-white/95 p-6 sm:p-10 text-center shadow-2xs">
 						<EmptyStateIllustration />
 						<h2 className="title text-lg font-bold uppercase tracking-wide">
@@ -358,7 +458,7 @@ function App() {
 					</section>
 				)}
 
-				{query && !isLoading && !isError && currentData && gameInfoData && (
+				{!showWishlist && query && !isLoading && !isError && currentData && gameInfoData && (
 					<div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
 						{/* Columna izquierda: contenido principal desplazado hacia la izquierda */}
 						<div className="xl:col-span-8 space-y-8 sm:space-y-10 min-w-0">
@@ -367,6 +467,21 @@ function App() {
 								lowestData={lowestData?.lowest ?? undefined}
 								gameInfoData={gameInfoData.gameInfo}
 								currency={currency}
+								// En pantallas < xl la columna derecha queda al final: ahí se muestra aquí
+								actions={
+									<div className="xl:hidden">
+										<GameWishlistControls
+											idPrefix="target-main"
+											item={currentWishlistItem}
+											currency={currency}
+											bestAmount={currentBestAmount}
+											onToggle={handleToggleWishlist}
+											onTargetChange={(value) =>
+												wishlist.setTarget(query, value, currency)
+											}
+										/>
+									</div>
+								}
 							/>
 							<PriceChart currentData={currentData} currency={currency} />
 							<PriceHistoryChart
@@ -379,6 +494,17 @@ function App() {
 
 						{/* Columna derecha: enlaces externos y datos de ITAD */}
 						<aside className="xl:col-span-4 space-y-6 min-w-0">
+							<div className="hidden xl:block">
+								<GameWishlistControls
+									idPrefix="target-side"
+									className=""
+									item={currentWishlistItem}
+									currency={currency}
+									bestAmount={currentBestAmount}
+									onToggle={handleToggleWishlist}
+									onTargetChange={(value) => wishlist.setTarget(query, value, currency)}
+								/>
+							</div>
 							{externalLinks.length > 0 && (
 								<section className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 sm:p-5 shadow-2xs">
 									<h2 className="title text-base font-bold tracking-wide uppercase">

@@ -13,7 +13,7 @@ body,
 
 body {
 	background-color: #f7f7ff;
-	font-family: "NTR", sans-serif;
+	font-family: "Asap", ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Evita que iOS amplíe el texto al girar el móvil */

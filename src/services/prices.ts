@@ -243,3 +243,97 @@ export const fetchPriceHistory = async (
 		return { points: [] };
 	}
 };
+
+export interface WishlistPriceInfo {
+	/** Mejor precio actual entre todas las tiendas */
+	amount?: number;
+	shop?: string;
+	url?: string;
+	/** Mínimo histórico */
+	lowAmount?: number;
+}
+
+/**
+ * Consulta en 2 peticiones (precios actuales + mínimos históricos) todos los
+ * juegos de la wishlist a la vez. Devuelve un mapa id -> info.
+ */
+export const fetchWishlistPrices = async (
+	ids: string[],
+	currency: CurrencyCode = getSavedCurrency()
+): Promise<Record<string, WishlistPriceInfo>> => {
+	if (!ids.length) return {};
+
+	const country = getCountryForCurrency(currency);
+	const options = {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			Accept: "application/json",
+		},
+		body: JSON.stringify(ids),
+	};
+
+	const pricesUrl = `${ITAD_BASE_URL}/games/prices/v2?key=${apiKey}&country=${country}&nondeals=true`;
+	const lowUrl = `${ITAD_BASE_URL}/games/historylow/v1?key=${apiKey}&country=${country}`;
+
+	const [pricesResponse, lowResponse] = await Promise.all([
+		fetch(pricesUrl, options),
+		fetch(lowUrl, options).catch(() => null),
+	]);
+
+	if (!pricesResponse.ok) throw new Error("Error en la petición de precios");
+
+	const pricesPayload: unknown = await pricesResponse.json();
+	let lowPayload: unknown = [];
+	if (lowResponse && lowResponse.ok) {
+		try {
+			lowPayload = await lowResponse.json();
+		} catch {
+			lowPayload = [];
+		}
+	}
+
+	const result: Record<string, WishlistPriceInfo> = {};
+	for (const id of ids) result[id] = {};
+
+	if (Array.isArray(pricesPayload)) {
+		pricesPayload.forEach((entry, index) => {
+			const game = entry as {
+				id?: string;
+				deals?: Array<{
+					price?: { amount?: number };
+					shop?: { name?: string };
+					url?: string;
+				}>;
+			};
+			const id = game?.id ?? ids[index];
+			if (!id || !result[id]) return;
+
+			let best: (typeof game.deals extends Array<infer D> | undefined ? D : never) | undefined;
+			for (const deal of game.deals ?? []) {
+				if (typeof deal?.price?.amount !== "number") continue;
+				if (!best || deal.price.amount < (best.price?.amount ?? Infinity)) {
+					best = deal;
+				}
+			}
+			if (best) {
+				result[id].amount = best.price?.amount;
+				result[id].shop = best.shop?.name;
+				result[id].url = best.url;
+			}
+		});
+	}
+
+	if (Array.isArray(lowPayload)) {
+		lowPayload.forEach((entry, index) => {
+			const row = entry as { id?: string; low?: { price?: { amount?: number } } };
+			const id = row?.id ?? ids[index];
+			const amount = row?.low?.price?.amount;
+			if (id && result[id] && typeof amount === "number") {
+				result[id].lowAmount = amount;
+			}
+		});
+	}
+
+	return result;
+};

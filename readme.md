@@ -42,6 +42,12 @@ The UI is available in Spanish and English (selector in the top bar). The langua
 - Use them with `const { t } = useI18n()` -> `t("prices.title")` or with parameters `t("prices.showing", { shown: 3, total: 10 })`.
 - To add a language: add it to `Language`, `SUPPORTED_LANGUAGES`, `LOCALES` and create its dictionary (TypeScript reports any missing key).
 
+## Wishlist and target price
+
+- Press "Add to wishlist" on any game page and optionally set a target price (stored in `localStorage`, key `savesphere_wishlist_v1`).
+- Every time the app opens, prices of all wishlist games are checked (2 requests in total). Games at or below their target are flagged with a badge on the wishlist button, highlighted in the list, and announced with a toast once per session.
+- A target is compared in the currency it was set in; if you switch currency you will be asked to set a new one.
+
 ## Future Enhancements
 
 - [ ] Add additional external integrations or filters for deals and bundles.

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDebounce } from "../../hooks/useDebounce";
 import { useI18n } from "../../i18n/I18nProvider";
 import { Language, SUPPORTED_LANGUAGES } from "../../i18n/translations";
+import { StarIcon } from "../Wishlist/StarIcon";
 import type { GameAssets, GameSearchItem } from "../../types";
 import type { CurrencyCode } from "../../utils/currency";
 import type { RecentGameItem } from "../../utils/recentGames";
@@ -12,6 +13,11 @@ interface SearchBarProps {
 	onCurrencyChange: (currency: CurrencyCode) => void;
 	recentGames: RecentGameItem[];
 	currentGameId: string;
+	wishlistCount: number;
+	/** Juegos de la wishlist que ya han alcanzado su precio objetivo */
+	wishlistAlerts: number;
+	wishlistOpen: boolean;
+	onToggleWishlist: () => void;
 }
 
 type SearchSuggestionItem = GameSearchItem & {
@@ -34,6 +40,10 @@ export function SearchBar({
 	onCurrencyChange,
 	recentGames,
 	currentGameId,
+	wishlistCount,
+	wishlistAlerts,
+	wishlistOpen,
+	onToggleWishlist,
 }: SearchBarProps) {
 	const { t, language, setLanguage } = useI18n();
 	const [inputValue, setInputValue] = useState("");
@@ -41,6 +51,37 @@ export function SearchBar({
 	const [isSearching, setIsSearching] = useState(false);
 	const [searchError, setSearchError] = useState(false);
 	const [isOpen, setIsOpen] = useState(false);
+
+	const wishlistButton = (
+		<button
+			type="button"
+			onClick={onToggleWishlist}
+			aria-pressed={wishlistOpen}
+			aria-label={t("wishlist.buttonAria", { count: wishlistCount })}
+			className={`relative inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+				wishlistOpen
+					? "border-amber-300 bg-amber-50 text-amber-800"
+					: "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+			}`}
+		>
+			<StarIcon filled={wishlistOpen || wishlistCount > 0} className="h-4 w-4 text-amber-500" />
+			<span className="hidden sm:inline">{t("wishlist.button")}</span>
+			{wishlistCount > 0 && (
+				<span className="rounded-full bg-slate-100 px-1.5 text-xs font-bold text-slate-700">
+					{wishlistCount}
+				</span>
+			)}
+			{wishlistAlerts > 0 && (
+				<span
+					role="status"
+					aria-label={t("wishlist.alertsAria", { count: wishlistAlerts })}
+					className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-500 px-1 text-[11px] font-bold text-white ring-2 ring-white"
+				>
+					{wishlistAlerts}
+				</span>
+			)}
+		</button>
+	);
 
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const inputRef = useRef<HTMLInputElement | null>(null);
@@ -148,7 +189,8 @@ export function SearchBar({
 				className="relative z-10 w-full rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-md shadow-xs px-4 sm:px-7 pt-4 pb-4 sm:pt-8 sm:pb-6"
 			>
 				<div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
-					{/* Marca + icono */}
+					{/* Marca + icono (+ botón de deseos en móvil) */}
+					<div className="flex items-start justify-between gap-3 lg:justify-start">
 					<div className="flex items-center gap-3 sm:gap-3.5 min-w-0 lg:shrink-0">
 						<img
 							src="/favicon.png"
@@ -163,6 +205,8 @@ export function SearchBar({
 								{t("app.tagline")}
 							</p>
 						</div>
+					</div>
+					<div className="shrink-0 lg:hidden">{wishlistButton}</div>
 					</div>
 
 					{/* Buscador + desplegable */}
@@ -297,6 +341,7 @@ export function SearchBar({
 								))}
 							</select>
 						</div>
+						<div className="hidden lg:block">{wishlistButton}</div>
 					</div>
 				</div>
 
